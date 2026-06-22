@@ -1,0 +1,25 @@
+@keyframes cardFloat {
+    0%, 100% { 
+      transform: translateY(0px); 
+    }
+    50% { 
+      transform: translateY(-10px); 
+    }
+  }
+  
+  @keyframes cardHover {
+    0%, 100% { 
+      transform: translateY(0px) rotate(0deg); 
+    }
+    50% { 
+      transform: translateY(-5px) rotate(1deg); 
+    }
+  }
+  
+  .animate-cardFloat {
+    animation: cardFloat 6s ease-in-out infinite;
+  }
+  
+  .animate-cardHover {
+    animation: cardHover 8s ease-in-out infinite;
+  }

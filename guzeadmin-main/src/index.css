@@ -1,0 +1,834 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply font-sans text-primary bg-secondary;
+  }
+}
+
+.guze-brand {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 700;
+}
+
+/* Curved pill active state (reference dashboard sidebar) */
+@layer components {
+  .sidebar-nav-link {
+    @apply relative z-10 flex items-center gap-3 mx-2 my-0.5 px-4 py-3.5 font-medium text-white/90 transition-colors duration-200;
+  }
+
+  .sidebar-nav-link:hover:not(.sidebar-nav-link--active) {
+    @apply rounded-2xl bg-white/10 text-white;
+  }
+
+  .sidebar-nav-link--active {
+    @apply rounded-l-[22px] rounded-r-none bg-white pr-8 text-primary;
+  }
+
+  .sidebar-nav-link--active::before {
+    content: "";
+    position: absolute;
+    top: -28px;
+    right: 0;
+    width: 28px;
+    height: 28px;
+    background: transparent;
+    border-radius: 50%;
+    box-shadow: 14px 14px 0 0 #ffffff;
+    pointer-events: none;
+  }
+
+  .sidebar-nav-link--active::after {
+    content: "";
+    position: absolute;
+    bottom: -28px;
+    right: 0;
+    width: 28px;
+    height: 28px;
+    background: transparent;
+    border-radius: 50%;
+    box-shadow: 14px -14px 0 0 #ffffff;
+    pointer-events: none;
+  }
+
+  .sidebar-nav-link--active .sidebar-nav-link__icon {
+    @apply text-primary;
+  }
+
+  .sidebar-nav-link:not(.sidebar-nav-link--active) .sidebar-nav-link__icon {
+    @apply text-white;
+  }
+
+  /* Employee-style data tables */
+  .guze-table-section {
+    @apply mt-4 w-full min-w-0 sm:mt-6;
+  }
+
+  .guze-table-title {
+    @apply mb-3 text-lg font-bold text-gray-800 sm:mb-4 sm:text-xl;
+  }
+
+  .guze-table-scroll {
+    @apply overflow-x-auto rounded-2xl bg-[#f4f5f7] p-1 scrollbar-thin sm:p-1.5;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .guze-table {
+    @apply w-full min-w-[48rem] border-separate border-spacing-y-2 bg-transparent;
+  }
+
+  .guze-table thead th {
+    @apply border-0 px-3 pb-2 pt-3 text-left text-[10px] font-semibold uppercase tracking-wider text-gray-400 sm:px-5 sm:text-[11px];
+  }
+
+  .guze-table thead th.guze-table-th-check {
+    @apply w-12 px-4;
+  }
+
+  .guze-table tbody tr {
+    @apply bg-white shadow-sm transition-colors;
+  }
+
+  .guze-table tbody tr:hover:not(.guze-table-row--alert) {
+    @apply bg-gray-50/90;
+  }
+
+  .guze-table tbody tr.guze-table-row--alert {
+    @apply border-l-4 border-l-red-500 bg-red-50/90 shadow-sm;
+  }
+
+  .guze-table tbody td {
+    @apply border-0 px-3 py-3 align-middle text-xs text-gray-700 sm:px-5 sm:py-4 sm:text-sm;
+  }
+
+  .guze-table tbody td:first-child {
+    @apply rounded-l-xl;
+  }
+
+  .guze-table tbody td:last-child {
+    @apply rounded-r-xl;
+  }
+
+  .guze-table-checkbox {
+    @apply h-4 w-4 cursor-pointer rounded-full border-2 border-gray-300 text-primary focus:ring-primary/30;
+  }
+
+  .guze-table-cell-user {
+    @apply flex items-center gap-3;
+  }
+
+  .guze-table-avatar {
+    @apply flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-100;
+  }
+
+  .guze-table-avatar-fallback {
+    @apply flex h-full w-full items-center justify-center bg-primary text-sm font-semibold text-white;
+  }
+
+  .guze-table-cell-primary {
+    @apply text-sm font-semibold text-gray-800;
+  }
+
+  .guze-table-cell-secondary {
+    @apply mt-0.5 text-xs text-gray-400;
+  }
+
+  .guze-table-status {
+    @apply inline-flex items-center gap-2 text-sm font-medium;
+  }
+
+  .guze-table-status-dot {
+    @apply h-2 w-2 shrink-0 rounded-full;
+  }
+
+  .guze-table-actions {
+    @apply flex items-center justify-end gap-2;
+  }
+
+  .guze-table-action-edit,
+  .guze-table-action-view {
+    @apply flex h-8 w-8 items-center justify-center rounded-full bg-cyan-100 text-cyan-600 transition-colors hover:bg-cyan-200 sm:h-9 sm:w-9;
+  }
+
+  .guze-table-action-delete {
+    @apply flex h-8 w-8 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 sm:h-9 sm:w-9;
+  }
+
+  .guze-table-empty {
+    @apply py-12 text-center text-sm text-gray-500;
+  }
+
+  /* Pill search bar */
+  .guze-search {
+    @apply relative flex items-center;
+  }
+
+  .guze-search-input {
+    @apply h-12 w-full rounded-full border-0 bg-white pl-6 pr-14 text-sm text-gray-700 shadow-[0_4px_20px_rgba(0,0,0,0.08)] outline-none placeholder:text-gray-400 focus:ring-2 focus:ring-primary/15;
+  }
+
+  .guze-search-btn {
+    @apply absolute right-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black text-white transition-opacity hover:opacity-90;
+  }
+
+  /* Pill buttons — primary uses GUZE navy, secondary light gray */
+  .guze-btn {
+    @apply inline-flex items-center justify-center gap-2 border border-transparent font-bold transition-all duration-200 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2;
+  }
+
+  .guze-btn-md {
+    @apply rounded-full px-8 py-3.5 text-sm;
+  }
+
+  .guze-btn-sm {
+    @apply rounded-full px-5 py-2 text-xs;
+  }
+
+  .guze-btn-primary {
+    @apply bg-primary text-white hover:bg-primary-dark active:border-primary-dark active:bg-primary-dark disabled:bg-primary/30 disabled:text-white/75;
+  }
+
+  .guze-btn-primary.guze-btn-loading {
+    @apply bg-primary/70 text-white;
+  }
+
+  .guze-btn-secondary {
+    @apply bg-[#f3f4f6] text-gray-900 hover:bg-[#e8eaed] active:border-gray-300 active:bg-[#f3f4f6] disabled:bg-[#f3f4f6]/60 disabled:text-gray-400;
+  }
+
+  .guze-btn-secondary.guze-btn-loading {
+    @apply bg-[#f3f4f6]/90 text-gray-700;
+  }
+
+  .guze-btn-spinner {
+    @apply inline-block h-[18px] w-[18px] shrink-0 rounded-full border-2 border-dotted border-current opacity-90;
+    animation: guze-btn-spin 0.75s linear infinite;
+  }
+
+  @keyframes guze-btn-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Glass export dropdown */
+  .guze-export-trigger {
+    @apply flex w-full min-w-0 items-center gap-2 rounded-2xl px-4 py-3 text-left text-sm font-semibold text-white transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[10.5rem];
+    background: linear-gradient(
+      165deg,
+      rgba(68, 68, 140, 0.92) 0%,
+      rgba(44, 44, 108, 0.98) 55%,
+      rgba(30, 30, 74, 1) 100%
+    );
+    box-shadow:
+      0 10px 28px rgba(44, 44, 108, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 -2px 8px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(10px);
+  }
+
+  .guze-export-trigger:hover:not(:disabled) {
+    box-shadow:
+      0 12px 32px rgba(44, 44, 108, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      inset 0 -2px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  .guze-export--open .guze-export-trigger {
+    @apply rounded-b-none rounded-t-2xl;
+  }
+
+  .guze-export-trigger-icon {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10;
+  }
+
+  .guze-export-trigger-label {
+    @apply flex-1 truncate;
+  }
+
+  .guze-export-chevron {
+    @apply shrink-0 opacity-90;
+  }
+
+  .guze-export-menu {
+    @apply absolute left-0 right-0 top-full z-50 m-0 list-none overflow-hidden rounded-b-2xl bg-white p-0 shadow-[0_16px_40px_rgba(44,44,108,0.18)];
+  }
+
+  .guze-export-option {
+    @apply flex w-full items-center gap-3 border-0 border-b border-gray-100 bg-white px-4 py-3.5 text-left transition-colors last:border-b-0 hover:bg-[#f8f9fb];
+  }
+
+  .guze-export-option-num {
+    @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-gray-500;
+  }
+
+  .guze-export-option-num.is-active {
+    @apply bg-primary/10 text-primary;
+  }
+
+  .guze-export-option-text {
+    @apply flex min-w-0 flex-1 flex-col;
+  }
+
+  .guze-export-option-label {
+    @apply text-sm font-medium text-gray-800;
+  }
+
+  .guze-export-option-hint {
+    @apply text-xs text-gray-400;
+  }
+
+  .guze-export-option-chevron {
+    @apply shrink-0 text-base text-gray-300;
+  }
+
+  /* Circular add (FAB) — GUZE accent */
+  .guze-add-btn {
+    @apply inline-flex shrink-0 items-center justify-center rounded-full border-0 text-white transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    background: linear-gradient(180deg, #ffc933 0%, #ffb400 52%, #e6a200 100%);
+    box-shadow:
+      0 10px 28px rgba(255, 180, 0, 0.42),
+      0 4px 10px rgba(44, 44, 108, 0.1);
+  }
+
+  .guze-add-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+      0 14px 32px rgba(255, 180, 0, 0.5),
+      0 6px 14px rgba(44, 44, 108, 0.12);
+  }
+
+  .guze-add-btn:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow:
+      0 6px 18px rgba(255, 180, 0, 0.38),
+      0 2px 6px rgba(44, 44, 108, 0.1);
+  }
+
+  .guze-add-btn-sm {
+    @apply h-10 w-10;
+  }
+
+  .guze-add-btn-md {
+    @apply h-12 w-12;
+  }
+
+  .guze-add-btn-lg {
+    @apply h-14 w-14;
+  }
+
+  .guze-add-btn--fixed {
+    @apply fixed bottom-4 right-4 z-40 sm:hidden;
+  }
+
+  /* Toolbar panels — filter / sort / export */
+  .guze-panel-trigger {
+    @apply flex h-11 w-11 items-center justify-center rounded-xl border border-primary/20 bg-white text-primary shadow-sm transition-all duration-200 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .guze-panel-trigger--open,
+  .guze-panel-trigger--active {
+    @apply border-primary bg-primary/5 shadow-[0_4px_14px_rgba(44,44,108,0.15)];
+  }
+
+  .guze-panel--align-right .guze-panel-menu {
+    @apply left-auto right-0;
+  }
+
+  .guze-panel-menu {
+    @apply absolute left-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-2xl border border-primary/10 bg-white shadow-[0_20px_48px_rgba(44,44,108,0.16)];
+  }
+
+  .guze-panel-accent {
+    @apply absolute left-0 top-0 h-1 w-14 rounded-br-md bg-primary;
+  }
+
+  .guze-panel-header {
+    @apply flex items-center justify-between border-b border-gray-100 px-4 pb-3 pt-4;
+  }
+
+  .guze-panel-header-title {
+    @apply flex items-center gap-2 text-base font-semibold text-gray-900;
+  }
+
+  .guze-panel-header-icon {
+    @apply flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10;
+  }
+
+  .guze-panel-close {
+    @apply flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-transparent text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700;
+  }
+
+  .guze-panel-body {
+    @apply max-h-[min(70vh,28rem)] overflow-y-auto px-4 py-3;
+  }
+
+  .guze-panel-section {
+    @apply border-b border-gray-100 py-3 last:border-b-0;
+  }
+
+  .guze-panel-section-head {
+    @apply mb-2.5 flex items-center justify-between;
+  }
+
+  .guze-panel-section-title {
+    @apply text-xs font-semibold uppercase tracking-wide text-gray-500;
+  }
+
+  .guze-panel-section-reset {
+    @apply border-0 bg-transparent p-0 text-xs font-medium text-primary hover:text-primary-dark;
+  }
+
+  .guze-panel-footer {
+    @apply flex items-center justify-between gap-3 border-t border-gray-100 px-4 py-3;
+  }
+
+  .guze-panel-btn-reset {
+    @apply rounded-full border-0 bg-[#f3f4f6] px-5 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-[#e8eaed];
+  }
+
+  .guze-panel-btn-apply {
+    @apply rounded-full border-0 bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark;
+  }
+
+  .guze-panel-field-label {
+    @apply mb-1.5 block text-xs font-medium text-gray-600;
+  }
+
+  .guze-panel-input,
+  .guze-panel-select {
+    @apply h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-800 outline-none transition-colors focus:border-primary/40 focus:ring-2 focus:ring-primary/15;
+  }
+
+  .guze-panel-select-wrap {
+    @apply relative;
+  }
+
+  .guze-panel-date-range {
+    @apply grid grid-cols-1 gap-3 sm:grid-cols-2;
+  }
+
+  .guze-panel-search {
+    @apply relative;
+  }
+
+  .guze-panel-search-icon {
+    @apply pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400;
+  }
+
+  .guze-panel-search-input {
+    @apply h-10 w-full rounded-xl border border-gray-200 bg-white pl-9 pr-3 text-sm text-gray-800 outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/15;
+  }
+
+  .guze-panel-checkbox {
+    @apply flex cursor-pointer items-center gap-2 text-sm text-gray-700;
+  }
+
+  .guze-panel-checkbox-input {
+    @apply h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary/30;
+  }
+
+  .guze-panel-radio-list {
+    @apply m-0 list-none space-y-1 p-0;
+  }
+
+  .guze-panel-radio {
+    @apply flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50;
+  }
+
+  .guze-panel-radio.is-selected {
+    @apply bg-primary/10 text-primary;
+  }
+
+  .guze-panel-radio-input {
+    @apply sr-only;
+  }
+
+  .guze-panel-radio-dot {
+    @apply relative h-4 w-4 shrink-0 rounded-full border-2 border-gray-300 bg-white;
+  }
+
+  .guze-panel-radio.is-selected .guze-panel-radio-dot {
+    @apply border-primary;
+  }
+
+  .guze-panel-radio.is-selected .guze-panel-radio-dot::after {
+    content: "";
+    @apply absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary;
+  }
+
+  .guze-panel-export-list {
+    @apply m-0 list-none space-y-0 p-0;
+  }
+
+  .guze-panel-export-item {
+    @apply flex w-full items-center gap-3 border-0 border-b border-gray-100 bg-white px-1 py-3.5 text-left text-sm font-medium text-gray-800 transition-colors last:border-b-0 hover:bg-primary/5 hover:text-primary;
+  }
+
+  /* Donezo-style dashboard */
+  .guze-dash-stat {
+    @apply flex min-h-[140px] flex-col justify-between rounded-[20px] border border-gray-100 bg-white p-5 shadow-[0_4px_24px_rgba(44,44,108,0.06)] transition-shadow hover:shadow-[0_8px_28px_rgba(44,44,108,0.1)];
+  }
+
+  .guze-dash-stat--featured {
+    @apply border-primary/20 bg-primary text-white shadow-[0_12px_32px_rgba(44,44,108,0.28)];
+  }
+
+  .guze-dash-stat-top {
+    @apply flex items-start justify-between gap-2;
+  }
+
+  .guze-dash-stat-label {
+    @apply text-sm font-medium text-gray-500;
+  }
+
+  .guze-dash-stat--featured .guze-dash-stat-label {
+    @apply text-white/80;
+  }
+
+  .guze-dash-stat-icon-btn {
+    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-primary;
+  }
+
+  .guze-dash-stat-icon-btn--light {
+    @apply border-white/20 bg-white/15 text-white;
+  }
+
+  .guze-dash-stat-value {
+    @apply text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl;
+  }
+
+  .guze-dash-stat--featured .guze-dash-stat-value {
+    @apply text-white;
+  }
+
+  .guze-dash-stat-trend {
+    @apply text-xs text-gray-500;
+  }
+
+  .guze-dash-stat-trend--light {
+    @apply text-white/75;
+  }
+
+  .guze-dash-widget {
+    @apply rounded-[20px] border border-gray-100 bg-white p-5 shadow-[0_4px_24px_rgba(44,44,108,0.06)];
+  }
+
+  .guze-dash-widget-head {
+    @apply mb-4 flex items-center justify-between gap-3;
+  }
+
+  .guze-dash-widget-title {
+    @apply text-base font-bold text-gray-900;
+  }
+
+  .guze-dash-widget-body {
+    @apply min-h-0;
+  }
+
+  .guze-dash-pill-btn {
+    @apply inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors;
+  }
+
+  .guze-dash-pill-btn--primary {
+    @apply bg-primary text-white hover:bg-primary-dark;
+  }
+
+  .guze-dash-pill-btn--outline {
+    @apply border border-primary/25 bg-white text-primary hover:bg-primary/5;
+  }
+
+  .guze-dash-pill-btn--accent {
+    @apply bg-accent text-primary hover:brightness-95;
+  }
+
+  .guze-dash-list-item {
+    @apply flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-gray-50;
+  }
+
+  .guze-dash-list-icon {
+    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg;
+  }
+
+  .guze-dash-reminder {
+    @apply rounded-2xl bg-secondary p-4;
+  }
+
+  .guze-dash-gauge {
+    @apply relative mx-auto h-[100px] w-[200px] overflow-hidden;
+  }
+
+  .guze-dash-gauge::before {
+    content: "";
+    @apply absolute bottom-0 left-0 right-0 h-[100px] rounded-t-full bg-gray-100;
+  }
+
+  .guze-dash-gauge-fill {
+    @apply absolute bottom-0 left-1/2 h-[100px] w-[100px] origin-bottom-left rounded-t-full bg-primary;
+    transform-origin: bottom left;
+    transition: transform 0.6s ease;
+  }
+
+  .guze-dash-gauge-center {
+    @apply absolute bottom-0 left-1/2 flex h-[72px] w-[144px] -translate-x-1/2 items-end justify-center rounded-t-full bg-white pb-2;
+  }
+
+  .guze-dash-status {
+    @apply rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+
+  .guze-dash-status--done {
+    @apply bg-emerald-100 text-emerald-700;
+  }
+
+  .guze-dash-status--progress {
+    @apply bg-amber-100 text-amber-700;
+  }
+
+  .guze-dash-status--pending {
+    @apply bg-red-100 text-red-600;
+  }
+
+  /* Shared responsive page layout */
+  .guze-page {
+    @apply w-full min-w-0;
+  }
+
+  .guze-page-inner {
+    @apply py-4 sm:py-6 lg:py-8;
+  }
+
+  .guze-page-header {
+    @apply mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between;
+  }
+
+  .guze-page-title {
+    @apply text-xl font-bold leading-tight text-primary sm:text-2xl lg:text-3xl dark:text-secondary;
+  }
+
+  .guze-page-breadcrumb {
+    @apply flex flex-wrap items-center gap-1 text-xs text-primary sm:text-sm dark:text-secondary;
+  }
+
+  .guze-page-actions {
+    @apply flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end;
+  }
+
+  .guze-page-toolbar {
+    @apply flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between;
+  }
+
+  .guze-page-toolbar-end {
+    @apply flex flex-wrap items-center gap-2;
+  }
+
+  .guze-page-footer {
+    @apply flex flex-col items-stretch gap-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:py-6;
+  }
+
+  .guze-page-card {
+    @apply overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-primary-dark;
+  }
+}
+
+/* Sidebar closed state */
+.sidebar-closed {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease-out;
+  }
+  
+  /* Sidebar open state */
+  .sidebar-open {
+    transform: translateX(0);
+    transition: transform 0.3s ease-in;
+  }
+
+  .ql-snow .ql-stroke {
+    stroke: #F5E6E0;
+  }
+
+  .ql-snow .ql-picker-label::before {
+    color: #F5E6E0;
+  }
+
+  .dark .ql-snow .ql-stroke {
+    stroke: #F5E6E0;
+  }
+
+  .dark .ql-snow .ql-picker-label::before {
+    color: #F5E6E0;
+  }
+
+/* Responsive Table Styles */
+.scrollbar-thin {
+  scrollbar-width: thin;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: #F5E6E0;
+  border-radius: 3px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #2c2c6c;
+  border-radius: 3px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #1e1e4a;
+}
+
+/* Dark mode scrollbar */
+.dark .scrollbar-thin::-webkit-scrollbar-track {
+  background: #1e1e4a;
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #ffb400;
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #e6a200;
+}
+
+/* Mobile-first responsive utilities */
+@layer utilities {
+  .mobile-padding {
+    @apply p-3 sm:p-4 lg:p-6;
+  }
+  
+  .mobile-text {
+    @apply text-xs sm:text-sm lg:text-base;
+  }
+  
+  .mobile-heading {
+    @apply text-lg sm:text-xl lg:text-2xl xl:text-3xl;
+  }
+  
+  .mobile-grid {
+    @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4;
+  }
+  
+  .mobile-flex {
+    @apply flex flex-col sm:flex-row;
+  }
+  
+  .mobile-gap {
+    @apply gap-2 sm:gap-3 lg:gap-4;
+  }
+  
+  .mobile-space {
+    @apply space-y-2 sm:space-y-3 lg:space-y-4;
+  }
+  
+  .mobile-button {
+    @apply px-3 py-2 sm:px-4 sm:py-2 lg:px-6 lg:py-3;
+  }
+  
+  .mobile-input {
+    @apply px-3 py-2 text-sm sm:px-4 sm:py-2 sm:text-base;
+  }
+  
+  .mobile-table-cell {
+    @apply px-2 py-2 sm:px-3 sm:py-3 lg:px-4 lg:py-4;
+  }
+  
+  .mobile-table-header {
+    @apply px-2 py-2 text-xs sm:px-3 sm:py-3 sm:text-sm lg:px-4 lg:py-4 lg:text-base;
+  }
+}
+
+/* Responsive table minimum widths */
+.table-responsive {
+  @apply overflow-x-auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-responsive table {
+  @apply min-w-full;
+}
+
+.table-responsive th,
+.table-responsive td {
+  @apply whitespace-nowrap;
+}
+
+/* Mobile-specific table adjustments */
+@media (max-width: 640px) {
+  .guze-table-scroll .guze-table thead th,
+  .guze-table-scroll .guze-table tbody td,
+  .table-responsive th,
+  .table-responsive td {
+    @apply px-2 py-2 text-xs;
+  }
+
+  .guze-table-scroll .guze-table thead th:first-child,
+  .guze-table-scroll .guze-table tbody td:first-child,
+  .table-responsive th:first-child,
+  .table-responsive td:first-child {
+    @apply sticky left-0 z-10 bg-white;
+  }
+
+  .guze-table-scroll .guze-table thead th:first-child {
+    @apply bg-[#f4f5f7];
+  }
+
+  .guze-table-scroll .guze-table tbody tr.guze-table-row--alert td:first-child {
+    @apply bg-red-50/90;
+  }
+}
+
+/* Touch-friendly interactions */
+@media (hover: none) and (pointer: coarse) {
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px];
+  }
+  
+  .touch-button {
+    @apply p-3 text-base;
+  }
+}
+
+/* Responsive modal */
+@media (max-width: 640px) {
+  .modal-mobile {
+    @apply m-4 max-h-[90vh] overflow-y-auto;
+  }
+}
+
+/* Responsive form */
+@media (max-width: 640px) {
+  .form-mobile {
+    @apply space-y-4;
+  }
+  
+  .form-mobile .form-group {
+    @apply space-y-2;
+  }
+  
+  .form-mobile .form-row {
+    @apply flex flex-col space-y-4;
+  }
+}
+
+/* Responsive cards */
+@media (max-width: 640px) {
+  .card-mobile {
+    @apply p-4;
+  }
+  
+  .card-mobile .card-header {
+    @apply pb-3;
+  }
+  
+  .card-mobile .card-body {
+    @apply space-y-3;
+  }
+}

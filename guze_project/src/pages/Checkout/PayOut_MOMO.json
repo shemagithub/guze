@@ -1,0 +1,15 @@
+curl --location 'https://apidist.gutouch.net/apidist/sec/RWGUZ0011/cashin' \
+--header 'Authorization: Basic aVhrX2hBMkRVRlVLQl9YWTdydExPZGFkSmlvYXJzaElyVmRkazZzRW00czpleUp6ZFdJaU9pSklVMWN4V2tCTVRNT3B3NkFtdzZnaUxDSnVZVzFsSWpvaVZ6RmFRVUJNVENJc0ltRmtiV2x1SWpwMGNuVmxmUQ==' \
+--header 'Content-Type: application/json' \
+--header 'Cookie: ROUTEID=.instance1; incap_ses_255_2875334=QVikMl6DhjmkPxVnUPGJAyYAEWcAAAAA7CQh0mL%2Foh1VJgDFWLJvuw%3D%3D' \
+--data '{
+	"service_id" : "RW_XP_CASHIN_MTN",
+	"recipient_phone_number" : "<customerPhoneNumber>",
+	"amount" : 100,
+	"partner_id" : "PXRWGUZ0011",
+	"partner_transaction_id" : "<unique transaction reference>",
+	"login_api" : "780290114",
+	"password_api" : "******************",
+	"call_back_url" : "https://your_callback_url"
+}
+'

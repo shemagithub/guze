@@ -1,0 +1,61 @@
+-- =====================================================
+-- Simple SQL Script: Create order_return table
+-- =====================================================
+-- Quick script to create order_return and order_return_items tables
+-- No verification queries - just table creation
+-- =====================================================
+
+-- Create order_return table
+CREATE TABLE IF NOT EXISTS order_return (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  return_number VARCHAR(50) UNIQUE NOT NULL,
+  return_type ENUM('refund', 'exchange', 'store_credit') NOT NULL DEFAULT 'refund',
+  status ENUM('pending', 'approved', 'rejected', 'processing', 'completed', 'cancelled') DEFAULT 'pending',
+  reason TEXT NOT NULL,
+  return_reason_category ENUM('defective', 'wrong_item', 'not_as_described', 'damaged', 'size_issue', 'color_issue', 'quality_issue', 'other') DEFAULT 'other',
+  requested_by INT,
+  requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  processed_by INT,
+  processed_at TIMESTAMP NULL,
+  refund_amount DECIMAL(10, 2) DEFAULT 0.00,
+  refund_method ENUM('original_payment', 'store_credit', 'bank_transfer', 'cash') DEFAULT 'original_payment',
+  refund_status ENUM('pending', 'processing', 'completed', 'failed') DEFAULT 'pending',
+  refund_transaction_id VARCHAR(255),
+  exchange_order_id INT,
+  return_shipping_required BOOLEAN DEFAULT TRUE,
+  return_tracking_number VARCHAR(100),
+  return_carrier VARCHAR(50),
+  return_shipping_cost DECIMAL(10, 2) DEFAULT 0.00,
+  admin_notes TEXT,
+  customer_notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT,
+  FOREIGN KEY (requested_by) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (processed_by) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (exchange_order_id) REFERENCES orders(id) ON DELETE SET NULL,
+  INDEX idx_order_id (order_id),
+  INDEX idx_return_number (return_number),
+  INDEX idx_status (status),
+  INDEX idx_return_type (return_type),
+  INDEX idx_requested_by (requested_by),
+  INDEX idx_refund_status (refund_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Create order_return_items table
+CREATE TABLE IF NOT EXISTS order_return_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  return_id INT NOT NULL,
+  order_item_id INT NOT NULL,
+  quantity INT NOT NULL DEFAULT 1,
+  return_reason TEXT,
+  condition_received ENUM('new', 'used', 'damaged', 'defective') DEFAULT 'new',
+  refund_amount DECIMAL(10, 2) DEFAULT 0.00,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (return_id) REFERENCES order_return(id) ON DELETE CASCADE,
+  FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE RESTRICT,
+  INDEX idx_return_id (return_id),
+  INDEX idx_order_item_id (order_item_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+

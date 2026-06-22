@@ -1,0 +1,79 @@
+{
+    "compilerOptions": {
+        "baseUrl": ".",
+        "paths": {
+            "~api/*": [
+                "src/api/*"
+            ],
+            "~assets/*": [
+                "src/assets/*"
+            ],
+            "~components/*": [
+                "src/components/*"
+            ],
+            "~constants/*": [
+                "src/constants/*"
+            ],
+            "~containers/*": [
+                "src/containers/*"
+            ],
+            "~context/*": [
+                "src/context/*"
+            ],
+            "~contexts/*": [
+                "src/contexts/*"
+            ],
+            "~data/*": [
+                "src/data/*"
+            ],
+            "~pages/*": [
+                "src/pages/*"
+            ],
+            "~styles/*": [
+                "src/styles/*"
+            ],
+            "~/*": [
+                "src/*"
+            ],
+            "~hooks/*": [
+                "src/hooks/*"
+            ],
+            "~GuzeQuill/*": [
+                "src/pages/GuzeQuill/*"
+            ],
+            "~GuzeQuillGallery/*": [
+                "src/pages/GuzeQuillGallery/*"
+            ],
+            "~GuzeQuillCreate/*": [
+                "src/pages/GuzeQuillCreate/*"
+            ],
+            "~CustomOrder/*": [
+                "src/pages/CustomOrder/*"
+            ],
+            "~CurrencySelector/*": [
+                "src/components/CurrencySelector/*"
+            ],
+            "~utils/*": [
+                "src/utils/*"
+            ],
+            "~gallery/*": [
+                "src/components/gallery/*"
+            ],
+            "~Print/*": [
+                "src/pages/Print/*"
+            ],
+            "~checkout/*": [
+                "src/components/checkout/*"
+            ],
+            "~ChoosePaymentMethod/*": [
+                "src/pages/ChoosePaymentMethod/*"
+            ],
+            "~CheckoutPayment/*": [
+                "src/pages/CheckoutPayment/*"
+            ],
+            "~config/*": [
+                "src/config/*"
+            ]
+        }
+    }
+}

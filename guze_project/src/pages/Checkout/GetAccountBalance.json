@@ -1,0 +1,10 @@
+curl --request POST \
+  --url https://apidist.gutouch.net/apidist/sec/Agency_Code/get_balance \
+  --header 'Authorization: Basic OWEzMmQ5NDEzMzk5ZTJmMDM4NjgyZmUwMDE4NmRkNzllYjU0NTVlMTI5YWM1NWI3MTI4MGUwMjZkM2UxY2FhNDowOGRhY2QyZWFhMWIwMzdhMmI0ZDIxNmQ2YTBiYWE1NzJjYTg2YzEzZTMzOTU3MzA5NjRiNDZmYTMzMGIzNjM1' \
+  --header 'Content-Type: application/json' \
+  --cookie ROUTEID=.instance1 \
+  --data '{
+	"partner_id":"PIXI_Code",
+	"login_api":"xxxxxxxxxxxxx",	
+	"password_api":"xxxxxxxxxxxxx"
+}'

@@ -1,0 +1,17 @@
+curl --location --request PUT 'https://apidist.gutouch.net/apidist/sec/touchpayapi/RWGUZ0011/transaction?loginAgent=780290114&passwordAgent=passwordEmail' \
+--header 'Content-Type: application/json' \
+--header 'Authorization: Basic MWJiZDEyMzQzYjg0MzhmOTMyMTRkN2I2YjUwNGY2ZWUyMzczY2NmMzRlZGZmMDMxMDE0YTcwNWRmNmFkNWI5NDpiM2E1MDY1MTg5N2ZiMjc0MzdlNTA3N2JmNTVhM2NhMWUxYmRmOTZjZThiMWMwMzc1MzU0ZTE1ZDJhNWU5OTdm' \
+--data-raw '{
+"idFromClient": "<unique transaction reference>",
+ "additionnalInfos": {
+   "recipientEmail":"johndoe@email.com",
+   "recipientFirstName": "John",
+   "recipientLastName":"Doe",
+   "destinataire":"<customerPhoneNumber>",
+	 "otp":"5654"
+ },
+ "amount": 100,
+ "callback": "https://your_callback_url",
+ "recipientNumber": "<customerPhoneNumber>",
+ "serviceCode": "RW_XP_PAIEMENTMARCHAND_MTN"
+}'
