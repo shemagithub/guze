@@ -1,0 +1,29 @@
+# GUZE Kustomz
+
+> Custom art, fashion, and design studio in Kigali, Rwanda. Shop custom sneakers, browse the art gallery, submit bespoke orders, and book creative services.
+
+GUZE Kustomz (guzekustomz.com) is a creative brand offering custom footwear, fashion design, art supplies, gallery artwork, and GuzeQuill books. Contact: support@guzekustomz.com | +250 781 532 922 | Kigali, Rwanda.
+
+## Main pages
+
+- [Home](https://guzekustomz.com/): Brand overview, featured work, and entry points to shop and services.
+- [Store](https://guzekustomz.com/store): Shop custom sneakers, fashion items, and art supplies.
+- [Custom Order](https://guzekustomz.com/custom-order): Submit a bespoke custom shoe or design request.
+- [Art Gallery](https://guzekustomz.com/artgallery): Browse and purchase original artwork.
+- [Services](https://guzekustomz.com/services): Fashion design, custom art, and creative services.
+- [GuzeQuill](https://guzekustomz.com/guzequill): Books and creative publishing from GUZE.
+- [Book a Session](https://guzekustomz.com/book): Reserve a painting or creative session.
+- [Contact](https://guzekustomz.com/contact): Get in touch with the GUZE team.
+- [About Us](https://guzekustomz.com/aboutus): Company story, team, and mission.
+- [FAQ](https://guzekustomz.com/faq): Frequently asked questions.
+- [Help Center](https://guzekustomz.com/help): Customer support and how-to guides.
+
+## Policies
+
+- [Returns Policy](https://guzekustomz.com/returns)
+- [Terms of Service](https://guzekustomz.com/terms)
+- [Privacy Policy](https://guzekustomz.com/privacy)
+
+## Optional
+
+- [Sitemap](https://guzekustomz.com/sitemap.xml): Full list of public URLs for crawlers.

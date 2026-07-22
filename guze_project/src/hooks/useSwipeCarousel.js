@@ -1,26 +1,46 @@
 import { useRef, useCallback, useMemo } from 'react';
 
 const SWIPE_PX = 36;
+const DRAG_START_PX = 8;
 
 /**
  * Touch + mouse/pointer swipe handlers for image carousels.
  * Swipe left → onNext; swipe right → onPrev.
+ *
+ * Pointer capture is deferred until the user actually drags so plain clicks
+ * still reach child buttons (e.g. open fullscreen).
  */
 export function useSwipeCarousel({ enabled = true, onNext, onPrev }) {
   const startRef = useRef(null);
   const draggingRef = useRef(false);
+  const capturedRef = useRef(false);
+
+  const resetPointer = useCallback((target, pointerId) => {
+    startRef.current = null;
+    draggingRef.current = false;
+    if (capturedRef.current) {
+      try {
+        target?.releasePointerCapture?.(pointerId);
+      } catch {
+        /* ignore */
+      }
+      capturedRef.current = false;
+    }
+  }, []);
 
   const finishSwipe = useCallback(
-    (clientX) => {
-      if (!enabled || !startRef.current) return;
+    (clientX, target, pointerId) => {
+      if (!enabled || !startRef.current) {
+        resetPointer(target, pointerId);
+        return;
+      }
       const dx = startRef.current.x - clientX;
-      startRef.current = null;
-      draggingRef.current = false;
+      resetPointer(target, pointerId);
       if (Math.abs(dx) < SWIPE_PX) return;
       if (dx > 0) onNext?.();
       else onPrev?.();
     },
-    [enabled, onNext, onPrev]
+    [enabled, onNext, onPrev, resetPointer]
   );
 
   const handlers = useMemo(
@@ -40,26 +60,29 @@ export function useSwipeCarousel({ enabled = true, onNext, onPrev }) {
       },
       onPointerDown: (e) => {
         if (!enabled || e.pointerType === 'touch') return;
-        startRef.current = { x: e.clientX };
-        draggingRef.current = true;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
+        startRef.current = { x: e.clientX, y: e.clientY };
+        draggingRef.current = false;
+        capturedRef.current = false;
+      },
+      onPointerMove: (e) => {
+        if (!enabled || e.pointerType === 'touch' || !startRef.current) return;
+        const dx = Math.abs(e.clientX - startRef.current.x);
+        if (!capturedRef.current && dx >= DRAG_START_PX) {
+          draggingRef.current = true;
+          capturedRef.current = true;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }
       },
       onPointerUp: (e) => {
         if (!enabled || e.pointerType === 'touch') return;
-        finishSwipe(e.clientX);
-        try {
-          e.currentTarget.releasePointerCapture?.(e.pointerId);
-        } catch {
-          /* ignore */
-        }
+        finishSwipe(e.clientX, e.currentTarget, e.pointerId);
       },
       onPointerCancel: (e) => {
         if (e.pointerType === 'touch') return;
-        startRef.current = null;
-        draggingRef.current = false;
+        resetPointer(e.currentTarget, e.pointerId);
       },
     }),
-    [enabled, finishSwipe]
+    [enabled, finishSwipe, resetPointer]
   );
 
   return handlers;

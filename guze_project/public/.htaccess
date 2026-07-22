@@ -1,0 +1,49 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Canonical domain: redirect www to non-www
+  RewriteCond %{HTTP_HOST} ^www\.guzekustomz\.com$ [NC]
+  RewriteRule ^ https://guzekustomz.com%{REQUEST_URI} [L,R=301]
+
+  # Always serve SEO/crawler files directly (never SPA fallback)
+  RewriteRule ^(sitemap\.xml|robots\.txt|llms\.txt|site\.webmanifest|favicon\.ico)$ - [L]
+
+  # Serve existing files and folders (JS/CSS chunks, images, etc.)
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Never rewrite static asset requests
+  RewriteRule ^assets/ - [L]
+
+  # React SPA fallback
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType application/javascript .js
+  AddType application/javascript .mjs
+  AddType text/css .css
+  AddType application/wasm .wasm
+  AddType image/svg+xml .svg
+  AddType application/xml .xml
+  AddType text/xml .xml
+  AddType text/plain .txt
+</IfModule>
+
+<Files "sitemap.xml">
+  ForceType application/xml
+  Header set Content-Type "application/xml; charset=UTF-8"
+</Files>
+
+<Files "robots.txt">
+  ForceType text/plain
+  Header set Content-Type "text/plain; charset=UTF-8"
+</Files>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>
+
+Options -MultiViews

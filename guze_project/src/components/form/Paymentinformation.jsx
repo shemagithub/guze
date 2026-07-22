@@ -199,7 +199,7 @@ export const countries = [
   { code: 'ZW', name: 'Zimbabwe', flag: '🇿🇼' }
 ];
 
-const Paymentinformation = ({ onSubmit, cartData, fromCart }) => {
+const Paymentinformation = ({ onSubmit, onCountryChange, cartData, fromCart }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated } = useAuth();
@@ -240,6 +240,7 @@ const Paymentinformation = ({ onSubmit, cartData, fromCart }) => {
     setSelectedCountry(country);
     setIsOpen(false);
     setSearchQuery('');
+    if (onCountryChange) onCountryChange(country);
   };
 
   const handleInputChange = (e) => {
@@ -279,8 +280,11 @@ const Paymentinformation = ({ onSubmit, cartData, fromCart }) => {
           || countries.find(c => c.code.toLowerCase() === trimmed.toLowerCase());
         if (match) {
           setSelectedCountry(match);
+          if (onCountryChange) onCountryChange(match);
         } else if (trimmed) {
-          setSelectedCountry({ code: '', name: trimmed, flag: '' });
+          const custom = { code: '', name: trimmed, flag: '' };
+          setSelectedCountry(custom);
+          if (onCountryChange) onCountryChange(custom);
         }
       } catch (err) {
         alert('Failed to load your saved address. Please enter your address.');
@@ -324,15 +328,13 @@ const Paymentinformation = ({ onSubmit, cartData, fromCart }) => {
     const cartData = location.state?.cartData;
     const fromCart = location.state?.fromCart;
     
-    const checkoutData = {
+    navigateToCheckout(navigate, isAuthenticated, {
       formData: preparedFormData,
       productDetails: productDetails,
       cartData: cartData,
       fromCart: fromCart,
-      fromPayment: true
-    };
-    
-    navigateToCheckout(navigate, isAuthenticated, checkoutData);
+      fromPayment: true,
+    });
   };
 
   const fieldsDisabled = formData.sameAddress;

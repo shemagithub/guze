@@ -1,11 +1,5 @@
-const API_BASE_URL = 'https://backend.guzekustomz.com/api';
-
-function getAuthHeaders() {
-  const token = localStorage.getItem('token');
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  return headers;
-}
+import { API_BASE_URL } from '../config/api';
+import { getAuthHeaders } from '../utils/auth';
 
 export interface Booking {
   id: number;

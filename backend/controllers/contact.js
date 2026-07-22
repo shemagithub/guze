@@ -1,21 +1,11 @@
 import { pool } from '../index.js';
 import nodemailer from 'nodemailer';
+import { getMailFromHeader, getSmtpConfig } from '../services/mailConfig.js';
 
 async function sendContactEmail(to, subject, html) {
   try {
-    const emailConfig = {
-      host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-      port: process.env.EMAIL_PORT || 587,
-      secure: false, // true for 465, false for other ports
-      auth: {
-        user: process.env.EMAIL_USER || 'shemapd2@gmail.com',
-        pass: process.env.EMAIL_PASSWORD || 'embw hznx wyuj ivdf'
-      }
-    };
-
-    const transporter = nodemailer.createTransport(emailConfig);
-
-    const from = process.env.MAIL_FROM || emailConfig.auth.user || 'shemapd2@gmail.com';
+    const transporter = nodemailer.createTransport(getSmtpConfig());
+    const from = getMailFromHeader();
 
     await transporter.sendMail({ from, to, subject, html });
   } catch (err) {

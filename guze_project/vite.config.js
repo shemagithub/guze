@@ -33,6 +33,41 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), ViteAliases()],
+    base: env.VITE_BASE_PATH || '/',
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+
+            if (
+              id.includes('jspdf') ||
+              id.includes('html2canvas') ||
+              id.includes('canvg') ||
+              id.includes('dompurify') ||
+              id.includes('fflate')
+            ) {
+              return 'pdf';
+            }
+            if (id.includes('react-icons')) return 'icons';
+            if (id.includes('react-router')) return 'router';
+            if (id.includes('flowbite')) return 'flowbite';
+            if (id.includes('react-slick') || id.includes('slick-carousel')) return 'carousel';
+            if (id.includes('lodash')) return 'lodash';
+            if (id.includes('react-query')) return 'query';
+            if (id.includes('react-hot-toast')) return 'toast';
+            // react + react-dom + scheduler must stay in one chunk (splitting breaks __SECRET_INTERNALS__)
+            if (
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/scheduler/')
+            ) {
+              return 'react-vendor';
+            }
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       proxy: {

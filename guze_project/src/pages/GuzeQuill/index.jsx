@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import BookImage from "~assets/img/GuzeQuill.png";
+import Seo from '~components/SEO/Seo';
 
 const GuzeQuillPage = () => {
   const navigate = useNavigate();
@@ -15,6 +16,16 @@ const GuzeQuillPage = () => {
   };
 
   return (
+    <>
+    <Seo
+      title="GuzeQuill Books"
+      description="GuzeQuill — educational comics and books that help children learn to read and write. Explore the gallery and creative stories from GUZE Kustomz."
+      path="/guzequill"
+      breadcrumbs={[
+        { name: 'Home', path: '/' },
+        { name: 'GuzeQuill' },
+      ]}
+    />
     <div className="bg-[#FEF7DD] min-h-screen pt-20 sm:pt-24 md:pt-28 pb-6 sm:pb-8 md:pb-12 px-3 sm:px-4 md:px-6 lg:px-8">
       <div className="max-w-[1440px] mx-auto">
         {/* Header Navigation Bars - Matching wireframe */}
@@ -94,6 +105,7 @@ const GuzeQuillPage = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 

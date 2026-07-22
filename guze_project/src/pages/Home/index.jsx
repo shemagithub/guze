@@ -1,36 +1,21 @@
-import { useContext, useEffect, useState } from "react";
 import Hero from "~containers/Hero";
-import { ProductContext } from "~contexts/ProductContext";
-import LoadingScreen from "~components/LoadingScreen";
+import Seo from "~components/SEO/Seo";
 
-const Home = () => {
-  const { products } = useContext(ProductContext);
-  const [items, setItems] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+const HOME_BREADCRUMBS = [{ name: 'Home', path: '/' }];
 
-  useEffect(() => {
-    try {
-      if (products) {
-        setItems(products);
-      }
-      setIsLoading(false);
-    } catch (error) {
-      console.error("Error loading products:", error);
-      setIsLoading(false);
-    }
-  }, [products]);
-
-  if (isLoading) {
-    return <LoadingScreen fullScreen text="Loading..." bgClassName="bg-[#FEF7DD]" />;
-  }
-
-  return (
-    <div className=" bg-[#FEF7DD]">
-      {/* Hero Section */}
+const Home = () => (
+  <>
+    <Seo
+      title="Custom Art & Design Services in Kigali"
+      description="GUZE Kustomz — custom shoes, fashion design, art supplies, and creative services in Kigali, Rwanda. Shop bespoke designs, start a custom order, or book a painting session."
+      path="/"
+      includeSiteSchemas
+      breadcrumbs={HOME_BREADCRUMBS}
+    />
+    <div className="bg-[#FEF7DD]">
       <Hero />
-
     </div>
-  );
-};
+  </>
+);
 
 export default Home;

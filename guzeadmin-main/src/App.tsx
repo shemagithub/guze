@@ -1,46 +1,64 @@
+import { lazy, Suspense } from "react";
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
-import {
-  CreateOrder,
-  CreateProduct,
-  CreateReview,
-  CreateUser,
-  EditOrder,
-  EditProduct,
-  EditReview,
-  EditUser,
-  HelpDesk,
-  HomeLayout,
-  Dashboard,
-  LandingV2,
-  Login,
-  Hero,
-  Notifications,
-  Orders,
-  Bookings,
-  Products,
-  Profile,
-  Register,
-  Reviews,
-  Users,
-  Services,
-  ArtGallery,
-  Contacts,
-  Settings,
-  SearchResults,
-  Transactions,
-  Returns,
-  ViewProduct,
-  CreateGalleryItem,
-  ViewGalleryItem,
-  EditGalleryItem,
-} from "./pages";
-import Coupons from "./pages/Coupons";
-import CustomOrders from "./pages/CustomOrders";
-import ViewUser from "./pages/ViewUser";
+import HomeLayout from "./pages/HomeLayout";
 import ErrorBoundary from "./components/ErrorBoundary";
 import RouteError from "./components/RouteError";
 import RequireAuth from "./components/RequireAuth";
-const router = createBrowserRouter([
+
+const CreateOrder = lazy(() => import("./pages/CreateOrder"));
+const CreateProduct = lazy(() => import("./pages/CreateProduct"));
+const CreateReview = lazy(() => import("./pages/CreateReview"));
+const CreateUser = lazy(() => import("./pages/CreateUser"));
+const EditOrder = lazy(() => import("./pages/EditOrder"));
+const EditProduct = lazy(() => import("./pages/EditProduct"));
+const EditReview = lazy(() => import("./pages/EditReview"));
+const EditUser = lazy(() => import("./pages/EditUser"));
+const HelpDesk = lazy(() => import("./pages/HelpDesk"));
+const Dashboard = lazy(() => import("./pages/Landing"));
+const LandingV2 = lazy(() => import("./pages/LandingV2"));
+const Login = lazy(() => import("./pages/Login"));
+const Hero = lazy(() => import("./pages/Hero"));
+const Notifications = lazy(() => import("./pages/Notifications"));
+const Orders = lazy(() => import("./pages/Orders"));
+const Bookings = lazy(() => import("./pages/Bookings"));
+const Products = lazy(() => import("./pages/Products"));
+const Profile = lazy(() => import("./pages/Profile"));
+const Register = lazy(() => import("./pages/Register"));
+const Reviews = lazy(() => import("./pages/Reviews"));
+const Users = lazy(() => import("./pages/Users"));
+const Services = lazy(() => import("./pages/Services"));
+const ArtGallery = lazy(() => import("./pages/ArtGallery"));
+const Contacts = lazy(() => import("./pages/Contacts"));
+const Settings = lazy(() => import("./pages/Settings"));
+const SearchResults = lazy(() => import("./pages/SearchResults"));
+const Transactions = lazy(() => import("./pages/Transactions"));
+const Payments = lazy(() => import("./pages/Payments"));
+const Returns = lazy(() => import("./pages/Returns"));
+const ViewProduct = lazy(() => import("./pages/ViewProduct"));
+const CreateGalleryItem = lazy(() => import("./pages/CreateGalleryItem"));
+const ViewGalleryItem = lazy(() => import("./pages/ViewGalleryItem"));
+const EditGalleryItem = lazy(() => import("./pages/EditGalleryItem"));
+const PricingRegions = lazy(() => import("./pages/PricingRegions"));
+const DeliveryFees = lazy(() => import("./pages/DeliveryFees"));
+const Emails = lazy(() => import("./pages/Emails"));
+const Coupons = lazy(() => import("./pages/Coupons"));
+const CustomOrders = lazy(() => import("./pages/CustomOrders"));
+const ViewUser = lazy(() => import("./pages/ViewUser"));
+
+const PageLoader = () => (
+  <div className="flex min-h-[40vh] items-center justify-center bg-[#f8f9fb]">
+    <p className="text-sm font-medium text-gray-600">Loading page...</p>
+  </div>
+);
+
+function routerBasename() {
+  const base = import.meta.env.BASE_URL || '/';
+  if (base === './' || base === '.' || base === '/') return undefined;
+  return base.replace(/\/$/, '');
+}
+
+const router = createBrowserRouter(
+  [
   {
     path: "/login",
     element: <Login />,
@@ -84,7 +102,6 @@ const router = createBrowserRouter([
       { path: "/help-desk", element: <HelpDesk />, errorElement: <RouteError /> },
       { path: "/notifications", element: <Notifications />, errorElement: <RouteError /> },
       { path: "/profile", element: <Profile />, errorElement: <RouteError /> },
-      { path: "/services", element: <Services />, errorElement: <RouteError /> },
       { path: "/art-gallery", element: <ArtGallery />, errorElement: <RouteError /> },
       { path: "/gallery", element: <ArtGallery />, errorElement: <RouteError /> },
       { path: "/gallery/create", element: <CreateGalleryItem />, errorElement: <RouteError /> },
@@ -94,20 +111,27 @@ const router = createBrowserRouter([
       { path: "/custom-orders", element: <CustomOrders />, errorElement: <RouteError /> },
       { path: "/search", element: <SearchResults />, errorElement: <RouteError /> },
       { path: "/transactions", element: <Transactions />, errorElement: <RouteError /> },
+      { path: "/payments", element: <Payments />, errorElement: <RouteError /> },
       { path: "/returns", element: <Returns />, errorElement: <RouteError /> },
       { path: "/hero", element: <Hero />, errorElement: <RouteError /> },
       { path: "/coupon", element: <Coupons />, errorElement: <RouteError /> },
+      { path: "/delivery-fees", element: <DeliveryFees />, errorElement: <RouteError /> },
+      { path: "/pricing-regions", element: <PricingRegions />, errorElement: <RouteError /> },
+      { path: "/emails", element: <Emails />, errorElement: <RouteError /> },
       { path: "/settings", element: <Settings />, errorElement: <RouteError /> },
       { path: "*", element: <div className="p-6">Page not found</div>, errorElement: <RouteError /> },
     ],
-    
   },
-]);
+  ],
+  { basename: routerBasename() }
+);
 
 function App() {
   return (
     <ErrorBoundary>
-      <RouterProvider router={router} />
+      <Suspense fallback={<PageLoader />}>
+        <RouterProvider router={router} />
+      </Suspense>
     </ErrorBoundary>
   );
 }

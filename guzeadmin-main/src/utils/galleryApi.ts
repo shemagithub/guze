@@ -1,6 +1,12 @@
 // Gallery API utilities for art gallery management
 
-const API_BASE_URL = 'https://backend.guzekustomz.com/api';
+import { API_BASE_URL } from '../config/api';
+import {
+  GalleryPrintFormData,
+  PrintSizeOption,
+} from './galleryPrintDefaults';
+
+export type { PrintSizeOption, GalleryPrintFormData };
 
 export interface GalleryItem {
   id: number;
@@ -14,6 +20,18 @@ export interface GalleryItem {
   image2?: string;
   image3?: string;
   image4?: string;
+  print_available?: boolean;
+  print_disclaimer?: string;
+  print_framed_extra_rwf?: number;
+  print_canvas_extra_rwf?: number;
+  print_sizes?: PrintSizeOption[];
+  print_config?: {
+    available: boolean;
+    disclaimer: string;
+    framed_extra_rwf: number;
+    canvas_extra_rwf: number;
+    sizes: PrintSizeOption[];
+  };
   created_at: string;
   updated_at: string;
 }
@@ -29,6 +47,11 @@ export interface CreateGalleryData {
   image2?: File;
   image3?: File;
   image4?: File;
+  print_available?: boolean;
+  print_disclaimer?: string;
+  print_framed_extra_rwf?: number;
+  print_canvas_extra_rwf?: number;
+  print_sizes?: PrintSizeOption[];
 }
 
 export interface UpdateGalleryData extends Partial<CreateGalleryData> {}
@@ -84,6 +107,8 @@ class GalleryAPI {
       if (value !== undefined && value !== null) {
         if (key.includes('image') && value instanceof File) {
           formData.append(key, value);
+        } else if (Array.isArray(value)) {
+          formData.append(key, JSON.stringify(value));
         } else if (typeof value === 'boolean') {
           formData.append(key, value.toString());
         } else if (typeof value === 'number') {

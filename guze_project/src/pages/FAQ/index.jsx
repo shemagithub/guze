@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { FaChevronDown, FaChevronUp, FaSearch, FaQuestionCircle } from 'react-icons/fa';
+import Seo from '~components/SEO/Seo';
+import Breadcrumbs from '~components/SEO/Breadcrumbs';
+import { buildFaqSchema } from '~config/seo';
 
 const FAQ = () => {
   const [expandedItems, setExpandedItems] = useState({});
@@ -102,13 +105,13 @@ const FAQ = () => {
       id: 'general-1',
       category: 'general',
       question: 'What is Guze?',
-      answer: 'Guze is your one-stop destination for quality products and services. We offer a wide range of items including art, services, and more, all designed to enhance your lifestyle.'
+      answer: 'GUZE Kustomz is a creative brand in Kigali, Rwanda offering custom shoes, fashion design, art supplies, gallery artwork, and bespoke creative services.'
     },
     {
       id: 'general-2',
       category: 'general',
       question: 'How can I contact customer support?',
-      answer: 'You can reach our customer support team via email at support@guze.com, phone at +1 (234) 567-890, or through our contact form. We\'re available Monday-Friday 9AM-6PM and Saturday 10AM-4PM.'
+      answer: 'Contact GUZE Kustomz via WhatsApp at +250 781 532 922, email support@guzekustomz.com, or our contact form. Mon–Fri 9:30 AM – 7:30 PM, Sat 10:00 AM – 6:00 PM.'
     },
     {
       id: 'general-3',
@@ -136,8 +139,23 @@ const FAQ = () => {
   });
 
   return (
+    <>
+    <Seo
+      title="FAQ"
+      description="Frequently asked questions about GUZE Kustomz — custom orders, payments, delivery in Kigali and Rwanda, returns, and account help."
+      path="/faq"
+      breadcrumbs={[
+        { name: 'Home', path: '/' },
+        { name: 'FAQ' },
+      ]}
+      jsonLd={[buildFaqSchema(faqData)]}
+    />
     <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-20 xl:pb-8 sm:pb-12 px-3 sm:px-4 md:px-6">
       <div className="max-w-7xl mx-auto">
+      <Breadcrumbs
+        items={[{ name: 'Home', path: '/' }, { name: 'FAQ' }]}
+        className="mb-6"
+      />
       {/* Header */}
         <div className="text-center mb-12">
           <h1 className="text-4xl font-bold text-gray-900 mb-4">Frequently Asked Questions</h1>
@@ -231,6 +249,7 @@ const FAQ = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 

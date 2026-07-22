@@ -15,6 +15,8 @@ import {
 } from '~utils/guestStorage';
 import { useAuth } from '~contexts/AuthContext';
 import LoadingScreen from '~components/LoadingScreen';
+import Seo from '~components/SEO/Seo';
+import Breadcrumbs from '~components/SEO/Breadcrumbs';
 
 const STORE_PAGE_BG = '#FFFBE6';
 const STORE_NAVY = '#3F4491';
@@ -485,10 +487,24 @@ const StorePage = () => {
   };
 
   return (
+    <>
+    <Seo
+      title="Shop Custom Shoes & Art Supplies"
+      description="Browse the GUZE Kustomz store — custom shoes, art supplies, books, and fashion items. Order online with delivery in Kigali and across Rwanda."
+      path="/store"
+      breadcrumbs={[
+        { name: 'Home', path: '/' },
+        { name: 'Shop Store' },
+      ]}
+    />
     <div
       className="min-h-screen pt-20 sm:pt-24 md:pt-28 pb-8 sm:pb-12 px-3 sm:px-6 md:px-8 relative"
       style={{ backgroundColor: STORE_PAGE_BG }}
     >
+      <Breadcrumbs
+        items={[{ name: 'Home', path: '/' }, { name: 'Shop Store' }]}
+        className="mb-4 max-w-7xl mx-auto"
+      />
       {/* Fixed Button Overlay - Bottom Center */}
       <div className="fixed bottom-20 sm:bottom-24 md:bottom-20 lg:bottom-20 xl:bottom-6 left-1/2 transform -translate-x-1/2 z-50">
         <button
@@ -569,6 +585,7 @@ const StorePage = () => {
         )}
       </div>
     </div>
+    </>
   );
 };
 

@@ -3,8 +3,6 @@ import {
   ExportDropdown,
   GuzeAddButton,
   GuzeSearchField,
-  Pagination,
-  RowsPerPage,
   UserTable,
 } from "../components";
 import { useState, useCallback } from "react";
@@ -85,10 +83,6 @@ const Users = () => {
             </div>
           </div>
           <UserTable />
-          <div className="guze-page-footer">
-            <RowsPerPage />
-            <Pagination currentPage={1} totalPages={1} onPageChange={() => {}} />
-          </div>
         </div>
       </div>
   );

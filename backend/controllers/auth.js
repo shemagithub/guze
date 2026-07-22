@@ -325,10 +325,20 @@ export async function resendVerificationCode(req, res) {
 
 export async function verifyToken(req, res) {
   try {
-    const token = req.headers.authorization?.split(' ')[1];
-    
-    if (!token) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || typeof authHeader !== 'string') {
       return res.status(401).json({ error: 'No token provided.' });
+    }
+
+    const match = authHeader.trim().match(/^Bearer\s+(.+)$/i);
+    const token = (match ? match[1] : authHeader.trim()).trim();
+
+    if (!token || token === 'null' || token === 'undefined') {
+      return res.status(401).json({ error: 'No token provided.' });
+    }
+
+    if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) {
+      return res.status(401).json({ error: 'Invalid token.' });
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');

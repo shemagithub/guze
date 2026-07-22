@@ -1,18 +1,5 @@
-const API_BASE_URL = 'https://backend.guzekustomz.com/api';
-
-function getAuthHeaders() {
-  const token = localStorage.getItem('token');
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  return headers;
-}
-
-function getAuthHeadersNoContentType() {
-  const token = localStorage.getItem('token');
-  const headers: Record<string, string> = {};
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  return headers;
-}
+import { API_BASE_URL } from '../config/api';
+import { getAuthHeaders, getAuthHeadersNoContentType, getStoredToken, setStoredToken } from '../utils/auth';
 
 export async function adminLogin(email: string, password: string) {
   const res = await fetch(`${API_BASE_URL}/auth/login`, {
@@ -22,11 +9,14 @@ export async function adminLogin(email: string, password: string) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Login failed');
-  if (data.token) localStorage.setItem('token', data.token);
+  if (data.token) setStoredToken(data.token);
   return data;
 }
 
 export async function verifyCurrentUser() {
+  if (!getStoredToken()) {
+    throw new Error('No valid session token');
+  }
   const res = await fetch(`${API_BASE_URL}/auth/verify`, { headers: getAuthHeaders() });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Failed to verify token');

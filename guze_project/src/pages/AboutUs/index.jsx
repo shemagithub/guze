@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { FaArrowLeft, FaPaintBrush, FaShoePrints, FaHeart, FaUsers, FaAward, FaRocket, FaGlobe } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import LoadingScreen from '~components/LoadingScreen';
+import Seo from '~components/SEO/Seo';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
 const toAbsoluteMediaUrl = (input) => {
@@ -167,6 +168,16 @@ const AboutUsPage = () => {
   }
 
   return (
+    <>
+    <Seo
+      title="About Us"
+      description="Learn about GUZE Kustomz — a creative brand in Kigali, Rwanda offering custom fashion, art, and design services built around your unique style."
+      path="/aboutus"
+      breadcrumbs={[
+        { name: 'Home', path: '/' },
+        { name: 'About Us' },
+      ]}
+    />
     <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-20 xl:pb-8 sm:pb-12 px-3 sm:px-4 md:px-6">
       <div className="max-w-7xl mx-auto">
         {/* Header Section */}
@@ -376,6 +387,7 @@ const AboutUsPage = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 

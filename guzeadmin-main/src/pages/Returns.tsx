@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect } from 'react';
-import { GuzeFilterPanel, GuzeSearchField, PanelSelect } from '../components';
+import { GuzeFilterPanel, GuzeSearchField, PanelSelect, TablePaginationFooter } from '../components';
+import { API_BASE_URL } from '../config/api';
 
 interface ReturnRequest {
   id: number;
@@ -56,7 +57,7 @@ const Returns = () => {
         ...(filters.search && { search: filters.search })
       });
 
-      const response = await fetch(`https://backend.guzekustomz.com/api/returns?${params}`, {
+      const response = await fetch(`${API_BASE_URL}/returns?${params}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -89,7 +90,7 @@ const Returns = () => {
   const handleStatusUpdate = async (returnId: number) => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`https://backend.guzekustomz.com/api/returns/${returnId}/status`, {
+      const response = await fetch(`${API_BASE_URL}/returns/${returnId}/status`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -291,60 +292,17 @@ const Returns = () => {
                 </div>
               </div>
 
-              {/* Pagination */}
-              {pagination.totalPages > 1 && (
-                <div className="bg-white dark:bg-primary-dark px-4 py-3 flex items-center justify-between border-t border-primary/20 dark:border-secondary/20 sm:px-6">
-                  <div className="flex-1 flex justify-between sm:hidden">
-                    <button
-                      onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
-                      disabled={pagination.page === 1}
-                      className="relative inline-flex items-center px-4 py-2 border border-primary/30 dark:border-secondary/30 text-sm font-medium rounded-md text-primary dark:text-secondary bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Previous
-                    </button>
-                    <button
-                      onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
-                      disabled={pagination.page === pagination.totalPages}
-                      className="ml-3 relative inline-flex items-center px-4 py-2 border border-primary/30 dark:border-secondary/30 text-sm font-medium rounded-md text-primary dark:text-secondary bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Next
-                    </button>
-                  </div>
-                  <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-sm text-primary dark:text-secondary">
-                        Showing{' '}
-                        <span className="font-medium">{(pagination.page - 1) * pagination.pageSize + 1}</span>
-                        {' '}to{' '}
-                        <span className="font-medium">
-                          {Math.min(pagination.page * pagination.pageSize, pagination.total)}
-                        </span>
-                        {' '}of{' '}
-                        <span className="font-medium">{pagination.total}</span>
-                        {' '}results
-                      </p>
-                    </div>
-                    <div>
-                      <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px">
-                        <button
-                          onClick={() => setPagination(prev => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
-                          disabled={pagination.page === 1}
-                          className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-primary/30 dark:border-secondary/30 bg-white dark:bg-gray-700 text-sm font-medium text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          Previous
-                        </button>
-                        <button
-                          onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.totalPages, prev.page + 1) }))}
-                          disabled={pagination.page === pagination.totalPages}
-                          className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-primary/30 dark:border-secondary/30 bg-white dark:bg-gray-700 text-sm font-medium text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          Next
-                        </button>
-                      </nav>
-                    </div>
-                  </div>
-                </div>
-              )}
+              <TablePaginationFooter
+                currentPage={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.total}
+                pageSize={pagination.pageSize}
+                onPageChange={(page) => setPagination((prev) => ({ ...prev, page }))}
+                onPageSizeChange={(pageSize) =>
+                  setPagination((prev) => ({ ...prev, pageSize, page: 1 }))
+                }
+                className="border-t border-primary/20 px-4 py-3 dark:border-secondary/20 sm:px-6"
+              />
             </>
           )}
         </div>

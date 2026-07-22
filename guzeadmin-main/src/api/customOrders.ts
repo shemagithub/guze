@@ -1,11 +1,5 @@
-const API_BASE_URL = 'https://backend.guzekustomz.com/api';
-
-function getAuthHeaders() {
-  const token = localStorage.getItem('token');
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  return headers;
-}
+import { API_BASE_URL } from '../config/api';
+import { getAuthHeaders } from '../utils/auth';
 
 export interface CustomOrderImage {
   id: number;
@@ -20,13 +14,22 @@ export interface CustomOrder {
   email: string;
   phone: string;
   idea: string | null;
-  status: 'pending' | 'reviewing' | 'in_progress' | 'completed' | 'cancelled';
+  shoe_option?: 'company' | 'own';
+  shoe_image_filename?: string | null;
+  shoe_image_original_filename?: string | null;
+  status: 'pending' | 'reviewing' | 'awaiting_payment' | 'in_progress' | 'completed' | 'cancelled';
+  quoted_price?: number | null;
+  currency?: string;
+  payment_status?: 'none' | 'awaiting_payment' | 'paid' | 'failed';
+  estimated_completion_date?: string | null;
+  quote_message?: string | null;
+  quoted_at?: string | null;
+  paid_at?: string | null;
   created_at: string;
   updated_at: string;
   images: CustomOrderImage[] | string;
 }
 
-// Get all custom orders
 export async function getCustomOrders(): Promise<CustomOrder[]> {
   try {
     const res = await fetch(`${API_BASE_URL}/custom-orders`, { headers: getAuthHeaders() });
@@ -49,7 +52,6 @@ export async function getCustomOrders(): Promise<CustomOrder[]> {
   }
 }
 
-// Get custom order by ID
 export async function getCustomOrderById(id: number): Promise<CustomOrder> {
   const res = await fetch(`${API_BASE_URL}/custom-orders/${id}`, { headers: getAuthHeaders() });
   const data = await res.json();
@@ -57,7 +59,6 @@ export async function getCustomOrderById(id: number): Promise<CustomOrder> {
   return data;
 }
 
-// Update custom order status
 export async function updateCustomOrderStatus(id: number, status: string): Promise<CustomOrder> {
   const res = await fetch(`${API_BASE_URL}/custom-orders/${id}/status`, {
     method: 'PUT',
@@ -69,7 +70,45 @@ export async function updateCustomOrderStatus(id: number, status: string): Promi
   return data.order;
 }
 
-// Delete custom order
+export interface QuoteCustomOrderPayload {
+  quoted_price: number;
+  currency?: string;
+  estimated_completion_date?: string;
+  quote_message?: string;
+}
+
+export async function quoteCustomOrder(id: number, payload: QuoteCustomOrderPayload): Promise<CustomOrder> {
+  const res = await fetch(`${API_BASE_URL}/custom-orders/${id}/quote`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to send quote');
+  return data.order;
+}
+
+export async function markCustomOrderPaid(id: number): Promise<CustomOrder> {
+  const res = await fetch(`${API_BASE_URL}/custom-orders/${id}/mark-paid`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to mark order as paid');
+  return data.order;
+}
+
+/** Re-check XentriPay and sync payment status from gateway. */
+export async function syncCustomOrderPayment(id: number): Promise<CustomOrder> {
+  const res = await fetch(`${API_BASE_URL}/payments/xentripay/custom-order/${id}/sync`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || data.error || 'Failed to sync payment');
+  return data.customOrder;
+}
+
 export async function deleteCustomOrder(id: number): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/custom-orders/${id}`, {
     method: 'DELETE',
@@ -78,4 +117,3 @@ export async function deleteCustomOrder(id: number): Promise<void> {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Failed to delete custom order');
 }
-

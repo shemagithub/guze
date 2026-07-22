@@ -1,20 +1,66 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaArrowLeft, FaUpload, FaCheck } from 'react-icons/fa';
 import BlueSmokeLoader from '~components/BlueSmokeLoader';
+import Seo from '~components/SEO/Seo';
+import OrderProgress from '~components/OrderProgress';
 import { useAuth } from '~contexts/AuthContext.jsx';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
+
+function getCustomOrderFieldErrors(formData) {
+  const errors = {};
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const phoneDigits = String(formData.phone || '').replace(/\D/g, '');
+
+  if (!String(formData.names || '').trim()) {
+    errors.names = 'Please enter your name.';
+  }
+  if (!String(formData.email || '').trim()) {
+    errors.email = 'Please enter your email.';
+  } else if (!emailRegex.test(String(formData.email).trim())) {
+    errors.email = 'Please enter a valid email address.';
+  }
+  if (!String(formData.phone || '').trim()) {
+    errors.phone = 'Please enter your phone number.';
+  } else if (phoneDigits.length < 9) {
+    errors.phone = 'Please enter a valid phone number (at least 9 digits).';
+  }
+  if (!String(formData.idea || '').trim()) {
+    errors.idea = 'Please describe your custom order idea.';
+  }
+  if (formData.shoe_option === 'own' && !formData.shoe_image) {
+    errors.shoe_image = 'Please upload a photo of your shoes.';
+  }
+
+  return errors;
+}
+
+const SHOE_OPTIONS = [
+  {
+    value: 'company',
+    title: 'Use GUZE shoes',
+    description: 'We provide the base pair for your custom design.',
+  },
+  {
+    value: 'own',
+    title: 'Use my own shoes',
+    description: 'You bring or send your own pair — upload a clear photo below.',
+  },
+];
 
 const CustomOrderPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth?.() || { user: null };
   const fileInputRef = useRef(null);
+  const shoeFileInputRef = useRef(null);
   
   const [formData, setFormData] = useState({
     names: '',
     email: '',
     phone: '',
     idea: '',
+    shoe_option: 'company',
+    shoe_image: null,
     images: []
   });
   
@@ -22,7 +68,20 @@ const CustomOrderPage = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadingShoeImage, setUploadingShoeImage] = useState(false);
+  const [isDraggingShoe, setIsDraggingShoe] = useState(false);
   const [showConfirmationModal, setShowConfirmationModal] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const isFormComplete = useMemo(
+    () => Object.keys(getCustomOrderFieldErrors(formData)).length === 0,
+    [formData]
+  );
+
+  const inputClass = (field) =>
+    `w-full px-4 py-3 bg-[#FEF7DD] border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#333B8A] focus:border-transparent text-gray-900 placeholder-gray-400 ${
+      fieldErrors[field] ? 'border-red-500 ring-1 ring-red-200' : 'border-gray-300'
+    }`;
 
   // Auto-populate user info if logged in
   useEffect(() => {
@@ -70,8 +129,104 @@ const CustomOrderPage = () => {
       ...prev,
       [name]: value
     }));
-    // Clear errors when user starts typing
     if (error) setError('');
+    if (fieldErrors[name]) {
+      setFieldErrors(prev => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
+    }
+  };
+
+  const handleShoeOptionChange = (value) => {
+    setFormData((prev) => ({
+      ...prev,
+      shoe_option: value,
+      shoe_image: value === 'own' ? prev.shoe_image : null,
+    }));
+    if (error) setError('');
+    if (fieldErrors.shoe_option || fieldErrors.shoe_image) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next.shoe_option;
+        delete next.shoe_image;
+        return next;
+      });
+    }
+    if (value === 'company' && shoeFileInputRef.current) {
+      shoeFileInputRef.current.value = '';
+    }
+  };
+
+  const processShoeImageFile = async (file) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Please upload an image file for your shoes (JPG, PNG, etc.).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Shoe photo must be 10MB or smaller.');
+      return;
+    }
+
+    setUploadingShoeImage(true);
+    setError('');
+    try {
+      const preview = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      setFormData((prev) => ({
+        ...prev,
+        shoe_option: 'own',
+        shoe_image: { file, preview, name: file.name },
+      }));
+      if (fieldErrors.shoe_image) {
+        setFieldErrors((prev) => {
+          const next = { ...prev };
+          delete next.shoe_image;
+          return next;
+        });
+      }
+    } catch {
+      setError('Failed to process shoe photo. Please try again.');
+    } finally {
+      setUploadingShoeImage(false);
+    }
+  };
+
+  const handleShoeImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    await processShoeImageFile(file);
+    if (e.target) e.target.value = '';
+  };
+
+  const handleShoeDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingShoe(true);
+  };
+
+  const handleShoeDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingShoe(false);
+  };
+
+  const handleShoeDrop = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingShoe(false);
+    const file = e.dataTransfer.files?.[0];
+    await processShoeImageFile(file);
+  };
+
+  const removeShoeImage = () => {
+    setFormData((prev) => ({ ...prev, shoe_image: null }));
+    if (shoeFileInputRef.current) shoeFileInputRef.current.value = '';
   };
 
   const handleImageUpload = async (e) => {
@@ -115,6 +270,13 @@ const CustomOrderPage = () => {
         ...prev,
         images: [...prev.images, ...imagePreviews]
       }));
+      if (fieldErrors.images) {
+        setFieldErrors(prev => {
+          const next = { ...prev };
+          delete next.images;
+          return next;
+        });
+      }
     } catch (err) {
       setError('Failed to process images. Please try again.');
       console.error('Image processing error:', err);
@@ -140,27 +302,14 @@ const CustomOrderPage = () => {
     setError('');
     setSuccess('');
 
-    // Validation
-    if (!formData.names.trim()) {
-      setError('Please enter your name.');
-      return;
-    }
-    if (!formData.email.trim()) {
-      setError('Please enter your email.');
-      return;
-    }
-    if (!formData.phone.trim()) {
-      setError('Please enter your phone number.');
+    const errors = getCustomOrderFieldErrors(formData);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please complete all required fields before creating your order.');
       return;
     }
 
-    // Basic email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(formData.email)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-
+    setFieldErrors({});
     setSubmitting(true);
 
     try {
@@ -171,9 +320,14 @@ const CustomOrderPage = () => {
       submitData.append('names', formData.names);
       submitData.append('email', formData.email);
       submitData.append('phone', formData.phone);
-      submitData.append('idea', formData.idea || '');
+      submitData.append('idea', formData.idea.trim());
+      submitData.append('shoe_option', formData.shoe_option);
       
-      // Append images
+      if (formData.shoe_option === 'own' && formData.shoe_image?.file) {
+        submitData.append('shoe_image', formData.shoe_image.file);
+      }
+      
+      // Append reference images
       formData.images.forEach((imageData, index) => {
         if (imageData.file) {
           submitData.append(`images`, imageData.file);
@@ -212,12 +366,18 @@ const CustomOrderPage = () => {
         email: '',
         phone: '',
         idea: '',
+        shoe_option: 'company',
+        shoe_image: null,
         images: []
       });
+      setFieldErrors({});
       
-      // Clear file input
+      // Clear file inputs
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
+      }
+      if (shoeFileInputRef.current) {
+        shoeFileInputRef.current.value = '';
       }
 
       // Show confirmation modal
@@ -232,6 +392,16 @@ const CustomOrderPage = () => {
   };
 
   return (
+    <>
+    <Seo
+      title="Custom Order"
+      description="Start a custom order with GUZE Kustomz — bespoke shoes, fashion, and design made to your vision. Upload your ideas and get a quote in Kigali, Rwanda."
+      path="/custom-order"
+      breadcrumbs={[
+        { name: 'Home', path: '/' },
+        { name: 'Custom Order' },
+      ]}
+    />
     <div className="bg-[#FEF7DD] min-h-screen pt-20 sm:pt-24 md:pt-28 pb-8 sm:pb-12 px-3 sm:px-6 md:px-8">
       <div className="max-w-4xl mx-auto">
       {/* Back Button */}
@@ -264,11 +434,12 @@ const CustomOrderPage = () => {
               value={formData.names}
               onChange={handleInputChange}
               required
-              className="w-full px-4 py-3 bg-[#FEF7DD] border border-gray-300 rounded-lg
-                focus:outline-none focus:ring-2 focus:ring-[#333B8A] focus:border-transparent
-                text-gray-900 placeholder-gray-400"
+              className={inputClass('names')}
               placeholder="Enter your full name"
             />
+            {fieldErrors.names && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.names}</p>
+            )}
           </div>
 
           {/* Email Field */}
@@ -283,11 +454,12 @@ const CustomOrderPage = () => {
               value={formData.email}
               onChange={handleInputChange}
               required
-              className="w-full px-4 py-3 bg-[#FEF7DD] border border-gray-300 rounded-lg
-                focus:outline-none focus:ring-2 focus:ring-[#333B8A] focus:border-transparent
-                text-gray-900 placeholder-gray-400"
+              className={inputClass('email')}
               placeholder="Enter your email address"
             />
+            {fieldErrors.email && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.email}</p>
+            )}
           </div>
 
           {/* Phone Field */}
@@ -302,24 +474,141 @@ const CustomOrderPage = () => {
               value={formData.phone}
               onChange={handleInputChange}
               required
-              className="w-full px-4 py-3 bg-[#FEF7DD] border border-gray-300 rounded-lg
-                focus:outline-none focus:ring-2 focus:ring-[#333B8A] focus:border-transparent
-                text-gray-900 placeholder-gray-400"
+              className={inputClass('phone')}
               placeholder="Enter your phone number"
             />
+            {fieldErrors.phone && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.phone}</p>
+            )}
+          </div>
+
+          {/* Shoes option */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Shoes for this custom order<span className="text-red-500">*</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+              {SHOE_OPTIONS.map((option) => {
+                const selected = formData.shoe_option === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => handleShoeOptionChange(option.value)}
+                    className={`text-left rounded-xl border-2 p-4 transition-all ${
+                      selected
+                        ? 'border-[#333B8A] bg-white ring-2 ring-[#333B8A]/20'
+                        : 'border-gray-200 bg-[#FEF7DD]/60 hover:border-[#333B8A]/40'
+                    }`}
+                  >
+                    <p className="font-semibold text-gray-900">{option.title}</p>
+                    <p className="mt-1 text-sm text-gray-600">{option.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {formData.shoe_option === 'own' && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Photo of your shoes<span className="text-red-500">*</span>
+                </label>
+                <div
+                  onClick={() => !uploadingShoeImage && shoeFileInputRef.current?.click()}
+                  onDragOver={handleShoeDragOver}
+                  onDragLeave={handleShoeDragLeave}
+                  onDrop={handleShoeDrop}
+                  className={`w-full min-h-[220px] bg-[#FEF7DD] border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition-all duration-200 relative ${
+                    isDraggingShoe
+                      ? 'border-[#333B8A] bg-[#fef5d0] scale-[1.01]'
+                      : fieldErrors.shoe_image
+                        ? 'border-red-500 ring-1 ring-red-200'
+                        : 'border-gray-300 hover:border-[#333B8A] hover:bg-[#fef5d0]'
+                  }`}
+                >
+                  <input
+                    ref={shoeFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleShoeImageUpload}
+                    className="hidden"
+                    disabled={uploadingShoeImage}
+                  />
+
+                  {uploadingShoeImage ? (
+                    <BlueSmokeLoader size={72} text="Processing photo..." />
+                  ) : formData.shoe_image ? (
+                    <div className="w-full p-4">
+                      <div className="relative mx-auto max-w-xs group">
+                        <img
+                          src={formData.shoe_image.preview}
+                          alt="Your shoes"
+                          className="w-full h-40 object-cover rounded-lg border border-gray-300"
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeShoeImage();
+                          }}
+                          className="absolute top-2 right-2 bg-red-500 text-white rounded-full w-7 h-7 flex items-center justify-center hover:bg-red-600"
+                          aria-label="Remove shoe photo"
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <p className="mt-3 text-center text-sm text-gray-600 truncate px-2">
+                        {formData.shoe_image.name}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          shoeFileInputRef.current?.click();
+                        }}
+                        className="mt-3 mx-auto block px-5 py-2 bg-[#333B8A] text-white rounded-full text-sm font-medium hover:bg-[#2c2c6c]"
+                      >
+                        Replace photo
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <FaUpload className={`text-5xl mb-4 ${isDraggingShoe ? 'text-[#333B8A]' : 'text-gray-400'}`} />
+                      <p className="text-base font-medium text-gray-800">
+                        {isDraggingShoe ? 'Drop your shoe photo here' : 'Drag & drop or click to upload'}
+                      </p>
+                      <p className="mt-2 text-sm text-gray-500 text-center px-4">
+                        Show the pair you want us to customize (top/side view works best)
+                      </p>
+                    </>
+                  )}
+                </div>
+                {fieldErrors.shoe_image && (
+                  <p className="mt-1 text-sm text-red-600">{fieldErrors.shoe_image}</p>
+                )}
+              </div>
+            )}
+
+            {formData.shoe_option === 'company' && (
+              <p className="text-sm text-gray-600 bg-white border border-gray-200 rounded-lg px-4 py-3">
+                GUZE will supply the base shoes for your custom design. No shoe photo needed.
+              </p>
+            )}
           </div>
 
           {/* Image Upload Section */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Reference Images
+              Reference Images <span className="text-gray-500 font-normal">(optional)</span>
             </label>
             <div
               onClick={() => !uploadingImages && fileInputRef.current?.click()}
-              className="w-full min-h-[200px] sm:min-h-[250px] bg-[#FEF7DD] border-2 border-dashed border-gray-300
+              className={`w-full min-h-[200px] sm:min-h-[250px] bg-[#FEF7DD] border-2 border-dashed
                 rounded-lg flex flex-col items-center justify-center cursor-pointer
                 hover:border-[#333B8A] hover:bg-[#fef5d0] transition-all duration-200
-                relative"
+                relative ${
+                  fieldErrors.images ? 'border-red-500 ring-1 ring-red-200' : 'border-gray-300'
+                }`}
             >
               <input
                 ref={fileInputRef}
@@ -346,7 +635,7 @@ const CustomOrderPage = () => {
                     Upload image
                   </button>
                   <p className="mt-4 text-sm text-gray-500 text-center px-4">
-                    Click to upload reference images
+                    Optional — add photos to help us understand your design
                   </p>
                 </>
               ) : (
@@ -385,24 +674,29 @@ const CustomOrderPage = () => {
                 </div>
               )}
             </div>
+            {fieldErrors.images && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.images}</p>
+            )}
           </div>
 
           {/* Idea/Notes Text Area */}
           <div>
             <label htmlFor="idea" className="block text-sm font-medium text-gray-700 mb-2">
-              Tell us your idea
+              Tell us your idea<span className="text-red-500">*</span>
             </label>
             <textarea
               id="idea"
               name="idea"
               value={formData.idea}
               onChange={handleInputChange}
+              required
               rows={6}
-              className="w-full px-4 py-3 bg-[#FEF7DD] border border-gray-300 rounded-lg
-                focus:outline-none focus:ring-2 focus:ring-[#333B8A] focus:border-transparent
-                text-gray-900 placeholder-gray-400 resize-y"
+              className={`${inputClass('idea')} resize-y`}
               placeholder="Tell us your idea, and/or important notes to consider while bringing your idea to life."
             />
+            {fieldErrors.idea && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.idea}</p>
+            )}
           </div>
 
           {/* Error Message */}
@@ -415,11 +709,12 @@ const CustomOrderPage = () => {
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !isFormComplete}
             className="w-full bg-[#FFA500] text-white text-lg font-bold py-4 px-6 rounded-full
               hover:bg-[#ffc133] hover:text-[#2c2c6c] transition-all duration-200
               shadow-lg hover:shadow-xl active:transform active:scale-95
-              disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#FFA500] disabled:hover:text-white disabled:active:scale-100
+              flex items-center justify-center gap-2"
           >
             {submitting ? (
               <>
@@ -450,12 +745,16 @@ const CustomOrderPage = () => {
             </div>
             
             {/* Confirmation Message */}
-            <div className="text-center mb-8">
+            <div className="text-center mb-6 w-full">
               <p className="text-gray-800 text-lg sm:text-xl font-medium mb-2">
                 Your order just landed at Guze.
               </p>
-              <p className="text-gray-800 text-lg sm:text-xl font-medium">
+              <p className="text-gray-800 text-base sm:text-lg mb-4">
                 Your custom pair is officially in motion.
+              </p>
+              <OrderProgress type="custom" status="pending" compact className="text-left" />
+              <p className="mt-3 text-xs text-gray-500">
+                Track updates anytime in your Profile → Custom Orders tab.
               </p>
             </div>
             
@@ -468,10 +767,21 @@ const CustomOrderPage = () => {
             >
               Close
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                handleCloseModal();
+                navigate('/profile');
+              }}
+              className="mt-3 w-full text-[#333B8A] font-medium text-sm hover:underline"
+            >
+              View my custom orders
+            </button>
           </div>
         </div>
       )}
     </div>
+    </>
   );
 };
 

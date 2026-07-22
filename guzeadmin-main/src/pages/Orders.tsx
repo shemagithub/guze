@@ -1,4 +1,4 @@
-﻿
+
 import {
   ExportDropdown,
   GuzeAddButton,
@@ -6,7 +6,6 @@ import {
   GuzeSearchField,
   OrderTable,
   PanelSelect,
-  RowsPerPage,
 } from "../components";
 import { HiOutlineChevronRight } from "react-icons/hi";
 import { useState, useCallback } from "react";
@@ -137,10 +136,6 @@ const Orders = () => {
             statusFilter={statusFilter}
             paymentStatusFilter={paymentStatusFilter}
           />
-          <div className="guze-page-footer">
-            <RowsPerPage />
-            {/* Pagination is now handled within OrderTable component */}
-          </div>
         </div>
       </div>
   )

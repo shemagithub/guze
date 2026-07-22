@@ -6,26 +6,16 @@ import { store } from "./store.ts";
 import { Provider } from "react-redux";
 import { CompanySettingsProvider } from "./context/CompanySettingsContext";
 
+import { API_BASE_URL, mediaUrl } from './config/api';
+
 // On startup, fetch public company settings and update favicon to backend logo
 (() => {
-  const toAbsoluteMediaUrl = (input?: string | null): string | undefined => {
-    if (!input) return undefined;
-    const url = String(input).trim();
-    if (!url) return undefined;
-    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
-    if (url.startsWith('/')) return `https://backend.guzekustomz.com${url}`;
-    if (url.startsWith('logoImage/') || url.startsWith('profileImage/') || url.startsWith('memberImage/')) {
-      return `https://backend.guzekustomz.com/${url}`;
-    }
-    return url;
-  };
-
   try {
-    fetch('https://backend.guzekustomz.com/api/company-settings/public/basic')
+    fetch(`${API_BASE_URL}/company-settings/public/basic`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         const logo = data?.data?.company_logo_url as string | undefined;
-        const absolute = toAbsoluteMediaUrl(logo);
+        const absolute = mediaUrl(logo);
         if (!absolute) return;
         const ensureLink = (rel: string) => {
           let el = document.querySelector(`link[rel="${rel}"]`) as HTMLLinkElement | null;
@@ -48,6 +38,11 @@ import { CompanySettingsProvider } from "./context/CompanySettingsContext";
 // Light mode only
 document.documentElement.classList.remove("dark");
 localStorage.setItem("theme", "light");
+
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault();
+  window.location.reload();
+});
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

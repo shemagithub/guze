@@ -1,23 +1,19 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FaArrowLeft } from 'react-icons/fa';
 import LoadingScreen from '../../components/LoadingScreen';
-import Paymentinformation from '../../components/form/Paymentinformation';
-import PaymentMethodModal from '../../components/checkout/PaymentMethodModal';
 import { formatCurrencySync, formatFrw, getSelectedCurrency, currencies } from "~components/CurrencySelector";
 import { API_BASE_URL } from '~config/api';
 import { apiFetch } from '~utils/apiClient';
+import { fetchDeliveryFeeQuote } from '~api/deliveryFeesService';
 import { toast } from 'react-hot-toast';
 
 const Pay = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [showPaymentForm, setShowPaymentForm] = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState(null);
-  const [formData, setFormData] = useState(location.state?.formData || null);
+  const formData = location.state?.formData || null;
   const [couponCode, setCouponCode] = useState('');
-  const [couponInfo, setCouponInfo] = useState(null); // { code, type, value, minAmount, maxDiscount }
+  const [couponInfo, setCouponInfo] = useState(null);
   const [couponError, setCouponError] = useState('');
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState('RWF');
@@ -25,6 +21,8 @@ const Pay = () => {
   const [convertedDiscount, setConvertedDiscount] = useState('');
   const [convertedTotal, setConvertedTotal] = useState('');
   const [convertedShipping, setConvertedShipping] = useState('');
+  const [deliveryFee, setDeliveryFee] = useState(0);
+  const [deliveryFeeLoading, setDeliveryFeeLoading] = useState(false);
   const source = location.state?.source;
   const navCartData = location.state?.cartData || null;
   const navProduct = location.state?.product || null;
@@ -66,50 +64,32 @@ const Pay = () => {
 
   // Handle redirects in useEffect to avoid render-time navigation
   useEffect(() => {
-  // Redirect to cart if no cart data and coming from cart
-  if (fromCart && !cartData) {
-    navigate('/cart');
+    if (fromCart && !cartData) {
+      navigate('/cart');
       return;
     }
 
-    // Check if user is authenticated
     const token = localStorage.getItem('token');
     if (!token) {
       navigate('/login', {
         state: {
           from: '/checkout',
+          ...location.state,
           source,
           cartData,
-          product: navProduct
-        }
+          product: navProduct,
+        },
       });
       return;
     }
 
-    // If coming from cart without form data, show payment form inline
-    if (fromCart && cartData && !formData) {
-      setShowPaymentForm(true);
+    if (cartData && !formData) {
+      navigate('/complete-order', {
+        replace: true,
+        state: location.state,
+      });
     }
-  }, [formData, cartData, fromCart, source, navProduct, navigate]);
-
-  // Update formData when location state changes
-  useEffect(() => {
-    if (location.state?.formData) {
-      setFormData(location.state.formData);
-    }
-  }, [location.state?.formData]);
-
-  // Show loading state only if we don't have cart data
-  if (!cartData) {
-    return <LoadingScreen fullScreen text="Preparing your checkout..." bgClassName="bg-[#FEF7DD]" />;
-  }
-
-
-  const handlePaymentFormSubmit = (paymentFormData) => {
-    // Update the form data and hide the payment form
-    setFormData(paymentFormData);
-    setShowPaymentForm(false);
-  };
+  }, [formData, cartData, fromCart, source, navProduct, navigate, location.state]);
 
   const cartSubtotal = useMemo(() => Number(cartData?.subtotal || cartData?.total || 0), [cartData]);
   const calculatedDiscount = useMemo(() => {
@@ -133,6 +113,47 @@ const Pay = () => {
     return Math.max(0, Math.round((base - calculatedDiscount) * 100) / 100);
   }, [cartData, cartSubtotal, calculatedDiscount]);
 
+  const grandTotal = useMemo(
+    () => Math.max(0, Math.round((totalAfterDiscount + deliveryFee) * 100) / 100),
+    [totalAfterDiscount, deliveryFee]
+  );
+
+  const resolveCountryForQuote = useCallback((countryValue) => {
+    if (!countryValue) return { country: '', countryCode: '' };
+    if (typeof countryValue === 'object') {
+      return {
+        country: countryValue.name || '',
+        countryCode: countryValue.code || '',
+      };
+    }
+    return { country: String(countryValue).trim(), countryCode: '' };
+  }, []);
+
+  const loadDeliveryFee = useCallback(
+    async (countryValue, subtotal) => {
+      const { country, countryCode } = resolveCountryForQuote(countryValue);
+      if (!country && !countryCode) {
+        setDeliveryFee(0);
+        return;
+      }
+      try {
+        setDeliveryFeeLoading(true);
+        const quote = await fetchDeliveryFeeQuote({ country, countryCode, subtotal });
+        setDeliveryFee(Number(quote?.fee) || 0);
+      } catch {
+        setDeliveryFee(0);
+      } finally {
+        setDeliveryFeeLoading(false);
+      }
+    },
+    [resolveCountryForQuote]
+  );
+
+  useEffect(() => {
+    const countryValue = formData?.country;
+    loadDeliveryFee(countryValue, cartSubtotal);
+  }, [formData?.country, cartSubtotal, loadDeliveryFee]);
+
   // Currency conversion effect
   useEffect(() => {
     const updateCurrency = () => {
@@ -147,12 +168,12 @@ const Pay = () => {
       const discountNum = calculatedDiscount || 0;
       setConvertedDiscount(formatCurrencySync(discountNum, currency));
       
-      // Convert total
-      const totalNum = totalAfterDiscount || 0;
+      // Convert total (including delivery)
+      const totalNum = grandTotal || 0;
       setConvertedTotal(formatCurrencySync(totalNum, currency));
       
       // Convert shipping
-      const shippingNum = cartData?.shipping || 0;
+      const shippingNum = deliveryFee || 0;
       setConvertedShipping(formatCurrencySync(shippingNum, currency));
     };
 
@@ -168,7 +189,7 @@ const Pay = () => {
     return () => {
       window.removeEventListener('currency:updated', handleCurrencyUpdate);
     };
-  }, [cartSubtotal, calculatedDiscount, totalAfterDiscount, cartData?.shipping]);
+  }, [cartSubtotal, calculatedDiscount, grandTotal, deliveryFee]);
 
   const preparedCartData = useMemo(() => {
     if (!cartData) return null;
@@ -209,7 +230,7 @@ const Pay = () => {
       subtotal: cartSubtotal,
       total: totalAfterDiscount,
       discount: calculatedDiscount,
-      shipping: cartData.shipping || 0,
+      shipping: deliveryFee,
       coupon: couponInfo
         ? {
             code: couponInfo.code,
@@ -220,7 +241,7 @@ const Pay = () => {
           }
         : null
     };
-  }, [cartData, cartSubtotal, totalAfterDiscount, calculatedDiscount, couponInfo]);
+  }, [cartData, cartSubtotal, totalAfterDiscount, calculatedDiscount, couponInfo, deliveryFee]);
 
   const applyCoupon = async (e) => {
     e?.preventDefault?.();
@@ -284,7 +305,7 @@ const Pay = () => {
 
     if (!formData || typeof formData !== 'object') {
       toast.error('Please complete shipping details first.', { position: 'bottom-center' });
-      setShowPaymentForm(true);
+      navigate('/complete-order', { state: location.state });
       return;
     }
 
@@ -297,121 +318,32 @@ const Pay = () => {
 
     if (missingFields.length > 0) {
       toast.error(`Missing: ${missingFields.join(', ')}`, { position: 'bottom-center' });
-      setShowPaymentForm(true);
+      navigate('/complete-order', { state: location.state });
       return;
     }
 
-    setOrderSuccess(null);
-    setShowPaymentModal(true);
-  };
-
-  const handlePaymentSuccess = ({ orderId, orderNumber, paymentMethod, paymentStatus }) => {
-    setOrderSuccess({
-      orderId,
-      orderNumber,
-      paymentMethod,
-      paymentStatus: paymentStatus || 'pending',
+    navigate('/choose-payment-method', {
+      state: {
+        formData,
+        cartData: preparedCartData,
+        selectedCurrency,
+        convertedTotal,
+        totalAfterDiscount,
+        grandTotal,
+        deliveryFee,
+        source,
+        product: navProduct,
+        fromCart,
+      },
     });
-    setShowPaymentModal(false);
   };
 
 
-  // Show payment form if coming from cart without form data
-  if (showPaymentForm) {
-    return (
-      <div className="bg-[#FEF7DD] min-h-screen pt-8 sm:pt-16 md:pt-20 pb-4 sm:pb-6 px-2 sm:px-4 md:px-6">
-        <div className="max-w-[1440px] mx-auto">
-          {/* Cart Information Indicator */}
-          <div className="mb-6 p-4 bg-primary/5 border border-primary/20 rounded-lg">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 bg-primary rounded-full"></div>
-              <span className="text-primary font-medium">
-                Processing {cartData.itemCount} item{cartData.itemCount !== 1 ? 's' : ''} from your cart
-              </span>
-            </div>
-          </div>
-          
-          {/* Back Button */}
-          <div className="flex items-center justify-between mb-3 sm:mb-4">
-            <button 
-              onClick={() => navigate('/cart')}
-              className="w-6 h-6 sm:w-8 sm:h-8 bg-white rounded-full flex items-center justify-center 
-                border border-black shadow-md hover:shadow-lg transition-all duration-200
-                active:scale-95"
-            >
-              <FaArrowLeft className="text-black text-sm sm:text-lg" />
-            </button>
-            <div className="w-6 sm:w-8" />
-          </div>
-          
-          <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-[#030303] mb-4">
-            Complete Your Order
-          </h1>
-          
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Payment Form */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h2 className="text-lg font-bold mb-4">Payment Information</h2>
-              <Paymentinformation 
-                onSubmit={handlePaymentFormSubmit}
-                cartData={cartData}
-                fromCart={fromCart}
-              />
-            </div>
-            
-            {/* Cart Summary */}
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h2 className="text-lg font-bold mb-4">Order Summary</h2>
-              <div className="space-y-3">
-                {cartData.items.map((item) => {
-                  const itemTotal = (item.price || 0) * (item.quantity || 1);
-                  return (
-                  <div key={item.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                    <img 
-                      src={item.image} 
-                      alt={item.name}
-                      className="w-12 h-12 object-cover rounded"
-                    />
-                    <div className="flex-1">
-                      <h3 className="font-medium text-sm">{item.name}</h3>
-                      <p className="text-gray-500 text-xs">Qty: {item.quantity}</p>
-                    </div>
-                    <div className="text-right">
-                        {selectedCurrency !== 'RWF' ? (
-                          <div className="flex flex-col items-end">
-                            <p className="text-xs text-gray-500 line-through">{formatFrw(itemTotal)}</p>
-                            <p className="font-bold text-sm">{formatCurrencySync(itemTotal, selectedCurrency)}</p>
-                    </div>
-                        ) : (
-                          <p className="font-bold text-sm">{formatFrw(itemTotal)}</p>
-                        )}
-                  </div>
-                    </div>
-                  );
-                })}
-                <div className="border-t pt-3">
-                  <div className="flex justify-between items-center">
-                    <span className="font-bold">Total</span>
-                    {selectedCurrency !== 'RWF' ? (
-                      <div className="flex flex-col items-end">
-                        <span className="text-xs text-gray-500 line-through">{formatFrw(totalAfterDiscount)}</span>
-                        <span className="font-bold text-lg text-[#ffb400]">{convertedTotal || formatFrw(totalAfterDiscount)}</span>
-                      </div>
-                    ) : (
-                      <span className="font-bold text-lg text-[#ffb400]">{formatFrw(totalAfterDiscount)}</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+  if (!cartData || !formData) {
+    return <LoadingScreen fullScreen text="Preparing your checkout..." bgClassName="bg-[#FEF7DD]" />;
   }
 
   return (
-    <>
       <div className="bg-[#FEF7DD] min-h-screen pt-8 sm:pt-16 md:pt-20 pb-4 sm:pb-6 px-2 sm:px-4 md:px-6">
         <div className="max-w-[1440px] mx-auto">
           {/* Cart Information Indicator */}
@@ -429,7 +361,8 @@ const Pay = () => {
           {/* Back Button */}
           <div className="flex items-center justify-between mb-3 sm:mb-4">
             <button 
-              onClick={() => navigate(-1)}
+              type="button"
+              onClick={() => navigate('/complete-order', { state: location.state })}
               className="w-6 h-6 sm:w-8 sm:h-8 bg-white rounded-full flex items-center justify-center 
                 border border-black shadow-md hover:shadow-lg transition-all duration-200
                 active:scale-95"
@@ -439,48 +372,9 @@ const Pay = () => {
             <div className="w-6 sm:w-8" />
           </div>
           <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-[#030303] mb-4">
-            {showPaymentModal ? 'Choose your payment method' : 'Complete Your Payment'}
+            Complete Your Payment
           </h1>
 
-          {orderSuccess && (
-            <div className={`mb-6 rounded-xl border p-4 ${
-              orderSuccess.paymentStatus === 'paid'
-                ? 'border-green-300 bg-green-50 text-green-800'
-                : 'border-[#3F4491]/30 bg-[#FEF7DD] text-[#3F4491]'
-            }`}>
-              <p className="font-bold">
-                {orderSuccess.paymentStatus === 'paid'
-                  ? 'Payment completed!'
-                  : 'Order created — complete payment on your phone or in the TouchPay window.'}
-              </p>
-              <p className="mt-1 text-sm">
-                Order <strong>{orderSuccess.orderNumber}</strong> — {orderSuccess.paymentMethod}
-                {orderSuccess.paymentStatus === 'pending' &&
-                  ' · If you paid by phone, approve the MoMo prompt. For card, finish in the TouchPay window.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate(`/orders/${orderSuccess.orderId}`)}
-                className="mt-3 text-sm font-semibold text-[#3F4491] underline hover:opacity-80"
-              >
-                View order details
-              </button>
-            </div>
-          )}
-
-          {showPaymentModal ? (
-            <PaymentMethodModal
-              embedded
-              isOpen={showPaymentModal}
-              onClose={() => setShowPaymentModal(false)}
-              onSuccess={handlePaymentSuccess}
-              formData={formData}
-              cartData={preparedCartData}
-              selectedCurrency={selectedCurrency}
-              convertedTotal={convertedTotal}
-              totalAfterDiscount={totalAfterDiscount}
-            />
-          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 items-start">
             <div className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-lg">
               <div className="text-center mb-8">
@@ -494,10 +388,10 @@ const Pay = () => {
                     Ready to pay
                   </h2>
                   <p className="text-gray-600 text-base sm:text-lg mb-2">
-                    Review your order summary, then choose card or mobile money on this page.
+                    Review your order summary, then continue to choose card or mobile money.
                   </p>
                   <p className="text-gray-500 text-sm sm:text-base">
-                    You can pay securely with Visa, Mastercard, MTN, or Airtel.
+                    You can pay securely with Visa, Mastercard, MTN, or Airtel on the next page.
                   </p>
                 </div>
 
@@ -565,15 +459,37 @@ const Pay = () => {
                         )}
                       </div>
                     )}
+                    {formData?.country && (
+                      <div className="flex justify-between text-sm text-gray-600">
+                        <span>
+                          Delivery to {typeof formData.country === 'object' ? formData.country.name : formData.country}
+                          {deliveryFeeLoading ? ' (calculating…)' : ''}
+                        </span>
+                        {selectedCurrency !== 'RWF' ? (
+                          <div className="flex flex-col items-end">
+                            {deliveryFee > 0 ? (
+                              <>
+                                <span className="text-xs line-through">{formatFrw(deliveryFee)}</span>
+                                <span>{convertedShipping || formatFrw(deliveryFee)}</span>
+                              </>
+                            ) : (
+                              <span>{deliveryFeeLoading ? '…' : 'Free'}</span>
+                            )}
+                          </div>
+                        ) : (
+                          <span>{deliveryFee > 0 ? formatFrw(deliveryFee) : deliveryFeeLoading ? '…' : 'Free'}</span>
+                        )}
+                      </div>
+                    )}
                     <div className="flex justify-between text-base font-bold">
                       <span>Total</span>
                       {selectedCurrency !== 'RWF' ? (
                         <div className="flex flex-col items-end">
-                          <span className="text-xs line-through text-gray-500">{formatFrw(totalAfterDiscount)}</span>
-                          <span className="text-[#FFA500]">{convertedTotal || formatFrw(totalAfterDiscount)}</span>
+                          <span className="text-xs line-through text-gray-500">{formatFrw(grandTotal)}</span>
+                          <span className="text-[#FFA500]">{convertedTotal || formatFrw(grandTotal)}</span>
                         </div>
                       ) : (
-                      <span className="text-[#FFA500]">{formatFrw(totalAfterDiscount)}</span>
+                      <span className="text-[#FFA500]">{formatFrw(grandTotal)}</span>
                       )}
                     </div>
                     {selectedCurrency !== 'RWF' && (
@@ -586,23 +502,21 @@ const Pay = () => {
                   </div>
                   <div className="text-center mt-6">
                     <h3 className="text-lg font-semibold text-gray-700 mb-2">Order Total</h3>
-                    <p className="text-gray-500 text-sm">Click &quot;PAY NOW&quot; to open payment options (card or mobile money).</p>
+                    <p className="text-gray-500 text-sm">Click &quot;PAY NOW&quot; to choose card or mobile money.</p>
                     {calculatedDiscount > 0 && (
                       <p className="text-green-700 text-xs mt-2">
                         Coupon {couponInfo?.code} applied. New total:{' '}
                         {selectedCurrency !== 'RWF'
-                          ? `${convertedTotal || totalAfterDiscount.toLocaleString()} (${formatFrw(totalAfterDiscount)})`
-                          : formatFrw(totalAfterDiscount)}
+                          ? `${convertedTotal || grandTotal.toLocaleString()} (${formatFrw(grandTotal)})`
+                          : formatFrw(grandTotal)}
                       </p>
                     )}
                   </div>
                 </div>
             </div>
           </div>
-          )}
         </div>
       </div>
-    </>
   );
 };
 

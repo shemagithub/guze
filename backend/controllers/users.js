@@ -3,16 +3,36 @@ import { generateVerificationCode, sendVerificationEmail } from '../services/ema
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
+function extractBearerToken(req) {
+  const header = req.headers.authorization;
+  if (!header || typeof header !== 'string') return null;
+
+  const trimmed = header.trim();
+  if (!trimmed) return null;
+
+  const match = trimmed.match(/^Bearer\s+(.+)$/i);
+  const token = (match ? match[1] : trimmed).trim();
+
+  if (!token || token === 'null' || token === 'undefined') return null;
+
+  // JWT must be three base64url segments
+  if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) {
+    return null;
+  }
+
+  return token;
+}
+
 // Authentication middleware
 export const authenticateToken = async (req, res, next) => {
   try {
-    const token = req.headers.authorization?.split(' ')[1];
-    
+    const token = extractBearerToken(req);
+
     if (!token) {
-      return res.status(401).json({ 
+      return res.status(401).json({
         success: false,
         error: 'No token provided.',
-        message: 'Authentication required. Please log in again.'
+        message: 'Authentication required. Please log in again.',
       });
     }
 
@@ -20,11 +40,13 @@ export const authenticateToken = async (req, res, next) => {
     try {
       decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
     } catch (jwtError) {
-      console.error('JWT verification error:', jwtError);
-      return res.status(401).json({ 
+      if (jwtError.name !== 'TokenExpiredError') {
+        console.warn('JWT verification failed:', jwtError.name);
+      }
+      return res.status(401).json({
         success: false,
         error: 'Invalid or expired token.',
-        message: 'Your session has expired. Please log in again.'
+        message: 'Your session has expired. Please log in again.',
       });
     }
     

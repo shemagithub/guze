@@ -25,6 +25,9 @@ import {
   HiOutlineBanknotes,
   HiOutlineTicket,
   HiOutlineClipboardDocument,
+  HiOutlineMapPin,
+  HiOutlineGlobeAlt,
+  HiOutlineEnvelope,
 } from "react-icons/hi2";
 import { HiPhoto } from "react-icons/hi2";
 import NavItem from "./NavItem";
@@ -115,6 +118,11 @@ const Sidebar = () => {
               label="Transactions"
             />
             <NavItem
+              to="/payments"
+              icon={<HiOutlineBanknotes className={iconClass} />}
+              label="Payments"
+            />
+            <NavItem
               to="/bookings"
               icon={<HiOutlineCalendar className={iconClass} />}
               label="Bookings"
@@ -149,6 +157,21 @@ const Sidebar = () => {
               to="/coupon"
               icon={<HiOutlineTicket className={iconClass} />}
               label="Coupons"
+            />
+            <NavItem
+              to="/delivery-fees"
+              icon={<HiOutlineMapPin className={iconClass} />}
+              label="Delivery Fees"
+            />
+            <NavItem
+              to="/pricing-regions"
+              icon={<HiOutlineGlobeAlt className={iconClass} />}
+              label="Regional Pricing"
+            />
+            <NavItem
+              to="/emails"
+              icon={<HiOutlineEnvelope className={iconClass} />}
+              label="Email"
             />
           </ul>
         </nav>

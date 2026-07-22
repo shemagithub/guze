@@ -1,4 +1,4 @@
-﻿import { nanoid } from "nanoid";
+import { nanoid } from "nanoid";
 import { useEffect, useState } from "react";
 import { listUsersWithLastLogin, deleteUser } from "../api/adminUsers";
 import {
@@ -9,6 +9,8 @@ import {
   TableStatusBadge,
   getTableRowClass,
 } from "./table";
+import TablePaginationFooter from "./TablePaginationFooter";
+import { useClientPagination } from "../hooks/useClientPagination";
 
 interface AdminUser {
   id: number;
@@ -61,11 +63,22 @@ const UserTable = () => {
     return `https://backend.guzekustomz.com/api/profileImage/${img}`;
   };
 
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    totalPages,
+    totalItems,
+    paginatedItems,
+  } = useClientPagination(users);
+
   if (loading) return <div className="guze-table-empty">Loading users...</div>;
   if (error) return <div className="guze-table-empty text-red-500">{error}</div>;
 
   return (
-    <GuzeTable title="Users" count={users.length}>
+    <>
+    <GuzeTable title="Users" count={totalItems}>
       <thead>
         <tr>
           <th className="guze-table-th-check" scope="col">
@@ -82,7 +95,7 @@ const UserTable = () => {
         </tr>
       </thead>
       <tbody>
-        {users.map((item) => (
+        {paginatedItems.map((item) => (
           <tr
             key={item.id ?? nanoid()}
             className={getTableRowClass(item.status || item.role)}
@@ -131,6 +144,15 @@ const UserTable = () => {
         ))}
       </tbody>
     </GuzeTable>
+    <TablePaginationFooter
+      currentPage={page}
+      totalPages={totalPages}
+      totalItems={totalItems}
+      pageSize={pageSize}
+      onPageChange={setPage}
+      onPageSizeChange={setPageSize}
+    />
+    </>
   );
 };
 

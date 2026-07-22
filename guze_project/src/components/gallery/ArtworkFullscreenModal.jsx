@@ -1,4 +1,5 @@
 import { useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import { FaChevronLeft, FaChevronRight, FaTimes } from 'react-icons/fa';
 import { useSwipeCarousel } from '~hooks/useSwipeCarousel';
@@ -63,7 +64,7 @@ const ArtworkFullscreenModal = ({
 
   const currentSrc = list[index];
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-guze-modal flex flex-col bg-[#0d0d12]/95 touch-manipulation"
       role="dialog"
@@ -174,7 +175,8 @@ const ArtworkFullscreenModal = ({
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { FaArrowLeft, FaWhatsapp, FaInstagram } from 'react-icons/fa';
 import LoadingScreen from '~components/LoadingScreen';
 import BlueSmokeLoader from '~components/BlueSmokeLoader';
+import Seo from '~components/SEO/Seo';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
 const ContactPage = () => {
@@ -148,6 +149,16 @@ const ContactPage = () => {
   };
 
   return (
+    <>
+    <Seo
+      title="Contact Us"
+      description="Contact GUZE Kustomz in Kigali, Rwanda. WhatsApp +250 781 532 922, email support@guzekustomz.com, or send us a message through our contact form."
+      path="/contact"
+      breadcrumbs={[
+        { name: 'Home', path: '/' },
+        { name: 'Contact Us' },
+      ]}
+    />
     <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-8 sm:pb-12 px-3 sm:px-4 md:px-6">
       <div className="max-w-7xl mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-[2fr_3fr] gap-4 sm:gap-6 md:gap-8 lg:gap-20">
@@ -514,6 +525,7 @@ const ContactPage = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 

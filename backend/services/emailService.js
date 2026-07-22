@@ -1,41 +1,94 @@
 import nodemailer from 'nodemailer';
 import crypto from 'crypto';
 import fetch from 'node-fetch';
+import {
+  ADMIN_EMAIL as CONFIG_ADMIN_EMAIL,
+  getMailFromHeader,
+  getSmtpConfig,
+  MAIL_FROM,
+} from './mailConfig.js';
+import { generateReceiptPdf, generateCustomOrderReceiptPdf } from './receiptPdfService.js';
 
-// Email configuration
-const emailConfig = {
-  host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-  port: process.env.EMAIL_PORT || 587,
-  secure: false, // true for 465, false for other ports
-  auth: {
-    user: process.env.EMAIL_USER || 'guzekustomz@gmail.com',
-    pass: process.env.EMAIL_PASSWORD || 'bsbu fjgt vznx hbhz'
-  }
-};
+const emailConfig = getSmtpConfig();
 
 // Create transporter
 const transporter = nodemailer.createTransport(emailConfig);
+
+function mailFrom(displayName = 'Guze Kustomz') {
+  return getMailFromHeader(displayName);
+}
 
 // ==================== Currency Conversion Utilities ====================
 // Currency data (matching frontend CurrencySelector)
 const currencies = [
   { code: 'RWF', name: 'Rwandan Franc', symbol: 'RWF' },
   { code: 'USD', name: 'US Dollar', symbol: '$' },
+  { code: 'CAD', name: 'Canadian Dollar', symbol: 'CA$' },
   { code: 'EUR', name: 'Euro', symbol: '€' },
   { code: 'GBP', name: 'British Pound', symbol: '£' },
   { code: 'KES', name: 'Kenyan Shilling', symbol: 'KES' },
   { code: 'UGX', name: 'Ugandan Shilling', symbol: 'UGX' },
 ];
 
-// Fallback exchange rates (used if API fails)
+/** Fixed Google rate: 1 CAD = 1049.46 RWF → CAD per 1 RWF */
+const CAD_PER_RWF = 1 / 1049.46;
+
+// Fallback exchange rates — target currency per 1 RWF
 const fallbackRates = {
   RWF: 1,
-  USD: 0.0008,
-  EUR: 0.00074,
-  GBP: 0.00063,
-  KES: 0.10,
-  UGX: 2.5,
+  USD: 0.00071,
+  CAD: CAD_PER_RWF,
+  EUR: 0.00065,
+  GBP: 0.00056,
+  KES: 0.094,
+  UGX: 2.85,
 };
+
+const MAJOR_FX_CODES = ['USD', 'CAD', 'EUR', 'GBP'];
+
+function isPlausibleRate(code, rate) {
+  const n = Number(rate);
+  if (!Number.isFinite(n) || n <= 0) return false;
+  if (MAJOR_FX_CODES.includes(code)) return n > 0 && n < 0.05;
+  if (code === 'KES') return n > 0.01 && n < 0.5;
+  if (code === 'UGX') return n > 0.5 && n < 10;
+  return n > 0;
+}
+
+function sanitizeRwfRate(code, rate) {
+  let n = Number(rate);
+  if (!Number.isFinite(n) || n <= 0) return fallbackRates[code] ?? null;
+  if (MAJOR_FX_CODES.includes(code) && n >= 1) n = 1 / n;
+  if (!isPlausibleRate(code, n)) return fallbackRates[code] ?? null;
+  return n;
+}
+
+function buildRatesFromUsdBase(usdRates) {
+  const rwfPerUsd = Number(usdRates?.RWF);
+  if (!rwfPerUsd || rwfPerUsd <= 0) return { ...fallbackRates };
+
+  const result = { RWF: 1 };
+  currencies.forEach(({ code }) => {
+    if (code === 'RWF') return;
+    const foreignPerUsd = Number(usdRates[code]);
+    if (!foreignPerUsd || foreignPerUsd <= 0) {
+      result[code] = fallbackRates[code];
+      return;
+    }
+    const rate = foreignPerUsd / rwfPerUsd;
+    result[code] = sanitizeRwfRate(code, rate) ?? fallbackRates[code];
+  });
+  result.CAD = CAD_PER_RWF;
+  return result;
+}
+
+function resolveRate(currencyCode, rates) {
+  if (currencyCode === 'RWF') return 1;
+  // Pin CAD to the configured Google rate (1 CAD = 1049.46 RWF)
+  if (currencyCode === 'CAD') return CAD_PER_RWF;
+  const sanitized = sanitizeRwfRate(currencyCode, rates?.[currencyCode]);
+  return sanitized ?? fallbackRates[currencyCode] ?? null;
+}
 
 // Exchange rate cache
 let exchangeRatesCache = null;
@@ -51,9 +104,10 @@ async function fetchExchangeRates() {
 
   try {
     const apiKey = process.env.EXCHANGE_RATE_API_KEY || '';
-    const apiUrl = apiKey 
-      ? `https://v6.exchangerate-api.com/v6/${apiKey}/latest/RWF`
-      : `https://v6.exchangerate-api.com/v6/latest/RWF`;
+    if (!apiKey) {
+      throw new Error('Exchange rate API key missing');
+    }
+    const apiUrl = `https://v6.exchangerate-api.com/v6/${apiKey}/latest/USD`;
     
     const response = await fetch(apiUrl);
     
@@ -64,20 +118,8 @@ async function fetchExchangeRates() {
     const data = await response.json();
     
     if (data.result === 'success' && data.conversion_rates) {
-      const rates = data.conversion_rates;
-      rates.RWF = 1; // Ensure RWF is always 1
+      const filteredRates = buildRatesFromUsdBase(data.conversion_rates);
       
-      // Filter only the currencies we support
-      const filteredRates = {};
-      currencies.forEach(currency => {
-        if (rates[currency.code] !== undefined) {
-          filteredRates[currency.code] = rates[currency.code];
-        } else {
-          filteredRates[currency.code] = fallbackRates[currency.code] || 1;
-        }
-      });
-      
-      // Cache the rates
       exchangeRatesCache = filteredRates;
       ratesCacheTime = Date.now();
       
@@ -97,29 +139,32 @@ async function fetchExchangeRates() {
 // Convert amount from RWF to target currency
 async function convertCurrency(amountInRWF, currencyCode) {
   if (!currencyCode || currencyCode === 'RWF') {
-    return Number(amountInRWF).toFixed(2);
+    return String(Math.round(Number(amountInRWF)));
   }
 
   try {
     const rates = await fetchExchangeRates();
-    const rate = rates[currencyCode] || fallbackRates[currencyCode] || 1;
-    return (Number(amountInRWF) * rate).toFixed(2);
+    const rate = resolveRate(currencyCode, rates);
+    if (!rate) {
+      return String(Math.round(Number(amountInRWF) * (fallbackRates[currencyCode] || 0)));
+    }
+    return String(Math.round(Number(amountInRWF) * rate));
   } catch (error) {
     console.error('Error converting currency:', error);
-    const fallbackRate = fallbackRates[currencyCode] || 1;
-    return (Number(amountInRWF) * fallbackRate).toFixed(2);
+    const fallbackRate = fallbackRates[currencyCode] || 0;
+    return String(Math.round(Number(amountInRWF) * fallbackRate));
   }
 }
 
 // Format currency amount with symbol
 async function formatCurrency(amount, currencyCode) {
   if (!currencyCode || currencyCode === 'RWF') {
-    return `${Number(amount).toFixed(2)} RWF`;
+    return `${Math.round(Number(amount)).toLocaleString('en-US')} RWF`;
   }
 
   const currencyObj = currencies.find(c => c.code === currencyCode) || currencies[0];
   const convertedAmount = await convertCurrency(amount, currencyCode);
-  return `${currencyObj.symbol}${convertedAmount}`;
+  return `${currencyObj.symbol}${Number(convertedAmount).toLocaleString('en-US')}`;
 }
 
 // Format price display for emails (shows both RWF and converted if currency is not RWF)
@@ -150,6 +195,33 @@ async function formatItemPriceForEmail(price, quantity, currencyCode) {
     total: `${convertedTotal} <span style="color: #666; font-size: 0.9em;">(${total.toLocaleString()} RWF)</span>`
   };
 }
+
+// Plain-text price formatting for PDF attachments
+async function formatPlainPriceForEmail(amount, currencyCode) {
+  if (!currencyCode || currencyCode === 'RWF') {
+    return `${Number(amount).toLocaleString()} RWF`;
+  }
+
+  const converted = await formatCurrency(amount, currencyCode);
+  return `${converted} (${Number(amount).toLocaleString()} RWF)`;
+}
+
+async function formatPlainItemPriceForEmail(price, quantity, currencyCode) {
+  const total = Number(price) * Number(quantity);
+  if (!currencyCode || currencyCode === 'RWF') {
+    return {
+      unitPrice: `${Number(price).toLocaleString()} RWF`,
+      lineTotal: `${total.toLocaleString()} RWF`,
+    };
+  }
+
+  const convertedUnit = await formatCurrency(price, currencyCode);
+  const convertedTotal = await formatCurrency(total, currencyCode);
+  return {
+    unitPrice: `${convertedUnit} (${Number(price).toLocaleString()} RWF)`,
+    lineTotal: `${convertedTotal} (${total.toLocaleString()} RWF)`,
+  };
+}
 // ==================== End Currency Conversion Utilities ====================
 
 // Generate verification code
@@ -161,7 +233,7 @@ export function generateVerificationCode() {
 export async function sendVerificationEmail(email, verificationCode, userName) {
   try {
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: email,
       subject: 'Email Verification - Guze Kustomz',
       html: `
@@ -222,7 +294,7 @@ export async function sendPasswordResetEmail(email, resetToken, userName) {
     const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login?token=${resetToken}`;
     
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: email,
       subject: 'Password Reset Request - Guze Kustomz',
       html: `
@@ -280,7 +352,7 @@ export async function sendPasswordResetEmail(email, resetToken, userName) {
 export async function sendPasswordResetVerificationEmail(email, verificationCode, userName) {
   try {
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: email,
       subject: 'Password Reset Verification Code - Guze Kustomz',
       html: `
@@ -341,7 +413,7 @@ export async function sendBookingConfirmationEmail(booking) {
     const { first_name, last_name, email, service, booking_date, booking_time, number_of_people, notes } = booking;
     
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: email,
       subject: `Booking Confirmation - ${service}`,
       html: `
@@ -419,7 +491,7 @@ export async function sendBookingReminderEmail(booking) {
     const { first_name, last_name, email, service, booking_date, booking_time, number_of_people, notes } = booking;
     
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: email,
       subject: `Reminder: Your ${service} appointment is coming up!`,
       html: `
@@ -531,7 +603,7 @@ export async function sendOrderConfirmationEmail(orderData) {
     }));
     
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: customerEmail,
       subject: `Order Confirmation - ${orderNumber}`,
       html: `
@@ -664,7 +736,7 @@ export async function sendInvoiceEmail(orderData) {
     }));
     
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: customerEmail,
       subject: `Invoice - Order ${orderNumber}`,
       html: `
@@ -737,21 +809,26 @@ export async function sendInvoiceEmail(orderData) {
   }
 }
 
-// Send paid receipt email with PAID badge - styled like the invoice image
+// Send paid receipt email with PDF attachment
 export async function sendPaidReceiptEmail(orderData) {
   try {
-    const { orderNumber, customerName, customerEmail, total, subtotal, shipping, currency, items, shippingAddress, paymentMethod, selectedCurrency } = orderData;
-    
-    // Convert prices for email display (do all async operations first)
-    const formattedTotal = await formatPriceForEmail(total, selectedCurrency);
-    const formattedSubtotal = await formatPriceForEmail(subtotal || items.reduce((sum, item) => sum + ((item.price || item.unit_price || 0) * (item.quantity || 1)), 0), selectedCurrency);
-    const formattedShipping = shipping > 0 ? await formatPriceForEmail(shipping, selectedCurrency) : 'Free';
-    
-    // Format all item prices
+    const { orderNumber, customerName, customerEmail, customerPhone, total, subtotal, shipping, items, shippingAddress, paymentMethod, selectedCurrency } = orderData;
+
+    const computedSubtotal = subtotal || items.reduce(
+      (sum, item) => sum + ((item.price || item.unit_price || 0) * (item.quantity || 1)),
+      0
+    );
+
+    const formattedTotalPlain = await formatPlainPriceForEmail(total, selectedCurrency);
+    const formattedSubtotalPlain = await formatPlainPriceForEmail(computedSubtotal, selectedCurrency);
+    const formattedShippingPlain = shipping > 0
+      ? await formatPlainPriceForEmail(shipping, selectedCurrency)
+      : 'Free';
+
     const formattedItems = await Promise.all(items.map(async (item) => {
       const itemPrice = item.price || item.unit_price || 0;
       const itemQuantity = item.quantity || 1;
-      const priceInfo = await formatItemPriceForEmail(itemPrice, itemQuantity, selectedCurrency);
+      const priceInfo = await formatPlainItemPriceForEmail(itemPrice, itemQuantity, selectedCurrency);
       return {
         name: item.name || item.product_name || 'Product',
         description: item.description || item.product_description || '',
@@ -759,397 +836,90 @@ export async function sendPaidReceiptEmail(orderData) {
         size: item.size || '',
         washable: item.washable !== false,
         quantity: itemQuantity,
-        price: priceInfo.unitPrice,
-        total: priceInfo.total
+        unitPrice: priceInfo.unitPrice,
+        lineTotal: priceInfo.lineTotal,
       };
     }));
-    
+
+    const transactionDate = new Date().toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+
+    const pdfBuffer = await generateReceiptPdf({
+      orderNumber,
+      customerName,
+      customerEmail,
+      customerPhone,
+      items: formattedItems,
+      shippingAddress,
+      formattedSubtotal: formattedSubtotalPlain,
+      formattedShipping: formattedShippingPlain,
+      formattedTotal: formattedTotalPlain,
+      paymentMethod: paymentMethod || 'Card Payment',
+      transactionDate,
+      shipping,
+    });
+
+    const itemsDescriptionHtml = formattedItems.map((item) => `
+      <li style="margin-bottom: 12px;">
+        <strong>${item.name}</strong> &times; ${item.quantity} — ${item.lineTotal}
+        ${item.description ? `<br><span style="color: #555; font-size: 14px;">${item.description}</span>` : ''}
+      </li>
+    `).join('');
+
+    const safeOrderNumber = String(orderNumber).replace(/[^\w-]/g, '_');
+    const pdfFilename = `Receipt-${safeOrderNumber}.pdf`;
+
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: customerEmail,
       subject: `Payment Confirmed - Receipt for Order ${orderNumber}`,
       html: `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Payment Confirmed - Guze Kustomz</title>
-          <style>
-            @font-face {
-              font-family: 'Typodermic';
-              src: url('https://fonts.cdnfonts.com/css/typodermic') format('woff2');
-            }
-            * {
-              box-sizing: border-box;
-            }
-            body {
-              font-family: 'Typodermic', Arial, sans-serif;
-              margin: 0;
-              padding: 0;
-              background-color: #FEF7DD;
-              width: 100%;
-              min-height: 100vh;
-              display: flex;
-              justify-content: center;
-              align-items: flex-start;
-              padding: 20px;
-            }
-            .email-container {
-              max-width: 600px;
-              margin: 0 auto;
-              background-color: #FEF7DD;
-              padding: 20px;
-            }
-            .email-header {
-              text-align: center;
-              margin-bottom: 30px;
-              padding: 30px;
-              background: linear-gradient(135deg, #16a34a, #15803d);
-              color: white;
-              border-radius: 12px;
-              box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
-            }
-            .email-header h1 {
-              margin: 0 0 10px 0;
-              font-size: 28px;
-              font-weight: bold;
-            }
-            .email-header p {
-              margin: 0;
-              font-size: 16px;
-              opacity: 0.9;
-            }
-            .receipt-wrapper {
-              width: 420px;
-              min-height: 760px;
-              padding: 0;
-              background-color: white;
-              box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-              border-radius: 12px;
-              position: relative;
-              overflow: hidden;
-              margin: 0 auto;
-            }
-            .receipt-content {
-              padding: 24px;
-              font-family: 'Typodermic', Arial, sans-serif;
-            }
-            .paid-stamp {
-              position: absolute;
-              top: 16px;
-              right: 16px;
-              width: 160px;
-              height: 80px;
-              background: linear-gradient(135deg, #16a34a, #15803d);
-              border: 4px solid #166534;
-              border-radius: 10px;
-              transform: rotate(12deg);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              box-shadow: 
-                0 6px 12px rgba(0, 0, 0, 0.4),
-                inset 0 2px 0 rgba(255, 255, 255, 0.3),
-                inset 0 -2px 0 rgba(0, 0, 0, 0.3);
-              filter: drop-shadow(3px 3px 6px rgba(0, 0, 0, 0.4));
-              z-index: 10;
-            }
-            .paid-stamp::before {
-              content: '';
-              position: absolute;
-              top: 0;
-              left: 0;
-              right: 0;
-              bottom: 0;
-              background: 
-                radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.1) 1px, transparent 1px),
-                radial-gradient(circle at 80% 80%, rgba(0, 0, 0, 0.1) 1px, transparent 1px),
-                radial-gradient(circle at 40% 60%, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-              background-size: 8px 8px, 12px 12px, 6px 6px;
-              border-radius: 6px;
-            }
-            .paid-text {
-              color: white;
-              font-weight: 900;
-              font-size: 18px;
-              font-family: 'Typodermic', Arial, sans-serif;
-              letter-spacing: 0.2em;
-              text-shadow: 
-                2px 2px 0 rgba(0, 0, 0, 0.6),
-                -1px -1px 0 rgba(0, 0, 0, 0.4);
-              position: relative;
-              z-index: 1;
-            }
-            .logo-section {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              margin-bottom: 24px;
-            }
-            .logo {
-              height: 56px;
-            }
-            .section {
-              margin-bottom: 24px;
-            }
-            .section-title {
-              font-weight: bold;
-              font-size: 16px;
-              color: #000000;
-              margin-bottom: 4px;
-            }
-            .section-content {
-              color: #000000;
-              font-size: 14px;
-              line-height: 1.4;
-            }
-            .items-section {
-              margin-bottom: 24px;
-            }
-            .item-row {
-              display: flex;
-              justify-content: space-between;
-              align-items: flex-start;
-              margin-bottom: 8px;
-              padding: 4px 0;
-            }
-            .item-details {
-              flex: 1;
-            }
-            .item-name {
-              font-weight: 500;
-              font-size: 14px;
-              color: #000000;
-              margin-bottom: 2px;
-            }
-            .item-description {
-              font-size: 12px;
-              color: #000000;
-              margin-bottom: 4px;
-            }
-            .item-properties {
-              display: flex;
-              gap: 16px;
-              font-size: 12px;
-              color: #000000;
-            }
-            .item-quantity {
-              text-align: right;
-              margin-left: 16px;
-            }
-            .item-qty {
-              font-weight: 600;
-              font-size: 14px;
-              color: #000000;
-            }
-            .item-price {
-              font-weight: 600;
-              font-size: 14px;
-              color: #000000;
-            }
-            .address-section {
-              margin-bottom: 24px;
-            }
-            .address-content {
-              font-size: 14px;
-              color: #000000;
-              line-height: 1.4;
-            }
-            .order-summary {
-              margin-bottom: 16px;
-            }
-            .summary-row {
-              display: flex;
-              justify-content: space-between;
-              font-size: 12px;
-              margin-bottom: 4px;
-            }
-            .summary-label {
-              color: #000000;
-            }
-            .summary-value {
-              color: #000000;
-            }
-            .total-section {
-              background-color: #FEF7DD;
-              height: 48px;
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              margin-bottom: 8px;
-              padding: 0 8px;
-            }
-            .total-text {
-              font-weight: 800;
-              font-size: 20px;
-              color: black;
-            }
-            .payment-status-indicator {
-              margin-top: 12px;
-              padding: 12px;
-              text-align: center;
-              font-weight: bold;
-              font-size: 12px;
-              border-radius: 8px;
-              background-color: #dcfce7;
-              color: #166534;
-              border: 1px solid #bbf7d0;
-            }
-            .payment-status-indicator span {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              gap: 8px;
-            }
-            .payment-status-dot {
-              width: 8px;
-              height: 8px;
-              border-radius: 50%;
-              background-color: #16a34a;
-            }
-            .thank-you {
-              text-align: center;
-              font-weight: bold;
-              font-size: 16px;
-              color: #000000;
-              margin-top: 16px;
-            }
-            .contact {
-              text-align: center;
-              font-size: 12px;
-              color: #000000;
-              margin-top: 4px;
-            }
-            .email-footer {
-              text-align: center;
-              margin-top: 30px;
-              padding: 20px;
-              background-color: #f8f9fa;
-              border-radius: 8px;
-            }
-            .email-footer p {
-              color: #666;
-              margin: 5px 0;
-              font-size: 14px;
-            }
-            .email-footer .highlight {
-              color: #16a34a;
-              font-weight: bold;
-            }
-          </style>
-        </head>
-        <body>
-          <div class="email-container">
-            <div class="email-header">
-              <h1>🎉 Payment Confirmed!</h1>
-              <p>Your payment has been successfully processed. Here's your receipt:</p>
-            </div>
-            
-            <div class="receipt-wrapper">
-              <!-- PAID Stamp -->
-              <div class="paid-stamp">
-                <span class="paid-text">PAID</span>
-              </div>
-              
-              <div class="receipt-content">
-                <div class="logo-section">
-                  <div style="font-size: 24px; font-weight: bold; color: #333B8A;">Guze</div>
-                </div>
-                
-                <div class="section">
-                  <div class="section-title">Receipt to</div>
-                  <div class="section-content">
-                    ${customerName}<br>
-                    ${customerEmail}<br>
-                    Order #${orderNumber}
-                  </div>
-                </div>
-                
-                <div class="items-section">
-                  <div class="section-title">Items</div>
-                  ${formattedItems.map(item => `
-                    <div class="item-row">
-                      <div class="item-details">
-                        <div class="item-name">${item.name}</div>
-                        ${item.description ? `<div class="item-description">${item.description}</div>` : ''}
-                        <div class="item-properties">
-                          ${item.material ? `<span>Material: ${item.material}</span>` : ''}
-                          ${item.size ? `<span>Size: ${item.size}</span>` : ''}
-                          <span>Washable: ${item.washable ? 'Yes' : 'No'}</span>
-                        </div>
-                      </div>
-                      <div class="item-quantity">
-                        <div class="item-qty">Qty: ${item.quantity}</div>
-                        <div class="item-price">${item.price}</div>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-                
-                <div class="address-section">
-                  <div class="section-title">Address</div>
-                  <div class="address-content">
-                    ${shippingAddress.address}<br>
-                    ${shippingAddress.city}, ${shippingAddress.state}<br>
-                    ${shippingAddress.country}<br>
-                    ${shippingAddress.postalCode}
-                  </div>
-                </div>
-                
-                <div class="order-summary">
-                  <div class="section-title">Order Summary</div>
-                  <div class="summary-row">
-                    <span class="summary-label">Subtotal (${items.length} items)</span>
-                    <span class="summary-value">${formattedSubtotal}</span>
-                  </div>
-                  <div class="summary-row">
-                    <span class="summary-label">Shipping</span>
-                    <span class="summary-value">${formattedShipping}</span>
-                  </div>
-                </div>
-                
-                <div class="total-section">
-                  <span class="total-text">TOTAL</span>
-                  <span class="total-text">${formattedTotal}</span>
-                </div>
-                
-                <div class="payment-status-indicator">
-                  <span>
-                    <div class="payment-status-dot"></div>
-                    Payment Status: PAID
-                  </span>
-                </div>
-                
-                <div class="thank-you">
-                  THANK YOU FOR SHOPPING WITH US!
-                </div>
-                
-                <div class="contact">
-                  For any questions, please contact support@guze.com
-                </div>
-              </div>
-            </div>
-            
-            <div class="email-footer">
-              <p><span class="highlight">Payment Method:</span> ${paymentMethod || 'Card Payment'}</p>
-              <p><span class="highlight">Transaction Date:</span> ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
-              <p>This receipt confirms that your payment has been processed successfully.</p>
-              <p style="margin-top: 10px; font-size: 12px; color: #666;">💱 View prices in your preferred currency on our website using the currency selector in the navigation bar.</p>
-              <p style="margin-top: 15px; font-size: 12px; color: #888;">
-                © 2024 Guze Kustomz. All rights reserved.
-              </p>
-            </div>
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #333;">
+          <div style="text-align: center; margin-bottom: 24px; padding: 24px; background: linear-gradient(135deg, #16a34a, #15803d); color: white; border-radius: 12px;">
+            <h1 style="margin: 0 0 8px 0; font-size: 24px;">Payment Confirmed</h1>
+            <p style="margin: 0; opacity: 0.95;">Your payment has been successfully processed.</p>
           </div>
-        </body>
-        </html>
-      `
+
+          <p>Dear ${customerName},</p>
+          <p>Thank you for your purchase. Your payment for <strong>Order #${orderNumber}</strong> has been received and confirmed.</p>
+
+          <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0;">
+            <h2 style="margin: 0 0 12px 0; font-size: 16px; color: #333B8A;">Order Description</h2>
+            <ul style="margin: 0; padding-left: 20px; line-height: 1.6;">
+              ${itemsDescriptionHtml}
+            </ul>
+            <p style="margin: 16px 0 8px 0;"><strong>Subtotal:</strong> ${formattedSubtotalPlain}</p>
+            <p style="margin: 0 0 8px 0;"><strong>Shipping:</strong> ${formattedShippingPlain}</p>
+            <p style="margin: 0; font-size: 18px;"><strong>Total Paid:</strong> ${formattedTotalPlain}</p>
+          </div>
+
+          <p>Your full receipt is attached as a <strong>PDF file</strong> (${pdfFilename}). Please save it for your records.</p>
+
+          <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #eee; font-size: 14px; color: #666;">
+            <p style="margin: 4px 0;"><strong>Payment Method:</strong> ${paymentMethod || 'Card Payment'}</p>
+            <p style="margin: 4px 0;"><strong>Transaction Date:</strong> ${transactionDate}</p>
+            <p style="margin: 12px 0 0 0;">Questions? Contact us at <a href="mailto:support@guzekustomz.com">support@guzekustomz.com</a></p>
+            <p style="margin: 16px 0 0 0; font-size: 12px; color: #888;">© ${new Date().getFullYear()} Guze Kustomz. All rights reserved.</p>
+          </div>
+        </div>
+      `,
+      attachments: [
+        {
+          filename: pdfFilename,
+          content: pdfBuffer,
+          contentType: 'application/pdf',
+        },
+      ],
     };
 
     const info = await transporter.sendMail(mailOptions);
-    console.log('Paid receipt email sent:', info.messageId);
+    console.log('Paid receipt email sent with PDF attachment:', info.messageId);
     return { success: true, messageId: info.messageId };
-    
+
   } catch (error) {
     console.error('Error sending paid receipt email:', error);
     return { success: false, error: error.message };
@@ -1160,7 +930,7 @@ export async function sendPaidReceiptEmail(orderData) {
 export async function sendSubscriptionConfirmationEmail(email) {
   try {
     const mailOptions = {
-      from: `"Guze Newsletter" <${emailConfig.auth.user}>`,
+      from: mailFrom('Guze Newsletter'),
       to: email,
       subject: 'Welcome to Guze Newsletter! 🎉',
       html: `
@@ -1226,7 +996,7 @@ export async function sendBookingStatusChangeEmail(booking, oldStatus, newStatus
     const currentStatusInfo = statusInfo[newStatus] || statusInfo['pending'];
     
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: email,
       subject: `Booking Status Update - ${service}`,
       html: `
@@ -1319,10 +1089,10 @@ export async function sendBookingStatusChangeEmail(booking, oldStatus, newStatus
 export async function sendAdminBookingNotificationEmail(booking) {
   try {
     const { first_name, last_name, email, phone, service, booking_date, booking_time, number_of_people, session, notes } = booking;
-    const adminEmail = 'guzekustomz@gmail.com';
+    const adminEmail = CONFIG_ADMIN_EMAIL;
     
     const mailOptions = {
-      from: `"Guze Booking System" <${emailConfig.auth.user}>`,
+      from: mailFrom('Guze Booking System'),
       to: adminEmail,
       subject: `New Booking Received - ${service}`,
       html: `
@@ -1438,10 +1208,10 @@ export async function sendAdminOrderNotificationEmail(orderData) {
       status,
       paymentStatus
     } = orderData;
-    const adminEmail = 'guzekustomz@gmail.com';
+    const adminEmail = CONFIG_ADMIN_EMAIL;
     
     const mailOptions = {
-      from: `"Guze Order System" <${emailConfig.auth.user}>`,
+      from: mailFrom('Guze Order System'),
       to: adminEmail,
       subject: `New Order Received - ${orderNumber}`,
       html: `
@@ -1595,7 +1365,7 @@ export async function sendOrderStatusChangeEmail(orderData, oldStatus, newStatus
     const currentStatusInfo = statusInfo[newStatus] || statusInfo['pending'];
     
     const mailOptions = {
-      from: `"Guze Store" <${emailConfig.auth.user}>`,
+      from: mailFrom('Guze Store'),
       to: customerEmail,
       subject: `Order Status Update - ${orderNumber}`,
       html: `
@@ -1730,7 +1500,7 @@ export async function sendPaymentStatusChangeEmail(orderData, oldPaymentStatus, 
     const currentStatusInfo = paymentStatusInfo[newPaymentStatus] || paymentStatusInfo['pending'];
     
     const mailOptions = {
-      from: `"Guze Store" <${emailConfig.auth.user}>`,
+      from: mailFrom('Guze Store'),
       to: customerEmail,
       subject: `Payment Status Update - Order ${orderNumber}`,
       html: `
@@ -1825,6 +1595,7 @@ export async function sendCustomOrderStatusChangeEmail(orderData, oldStatus, new
     const statusInfo = {
       'pending': { color: '#ffc107', icon: '⏳', message: 'Your custom order is pending review.' },
       'reviewing': { color: '#17a2b8', icon: '👀', message: 'Your custom order is being reviewed!' },
+      'awaiting_payment': { color: '#fd7e14', icon: '💳', message: 'Your quote is ready — please pay to start production.' },
       'in_progress': { color: '#007bff', icon: '🔄', message: 'Your custom order is in progress!' },
       'completed': { color: '#28a745', icon: '✅', message: 'Your custom order has been completed!' },
       'cancelled': { color: '#dc3545', icon: '❌', message: 'Your custom order has been cancelled.' }
@@ -1841,7 +1612,7 @@ export async function sendCustomOrderStatusChangeEmail(orderData, oldStatus, new
     });
     
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: email,
       subject: `Custom Order Status Update - Order #${id}`,
       html: `
@@ -1900,7 +1671,8 @@ export async function sendCustomOrderStatusChangeEmail(orderData, oldStatus, new
               <p style="color: ${currentStatusInfo.color === '#28a745' ? '#155724' : currentStatusInfo.color === '#dc3545' ? '#721c24' : '#0c5460'}; margin: 0; font-weight: bold;">📧 What's Next?</p>
               <ul style="color: ${currentStatusInfo.color === '#28a745' ? '#155724' : currentStatusInfo.color === '#dc3545' ? '#721c24' : '#0c5460'}; margin: 5px 0 0 0; padding-left: 20px;">
                 ${newStatus === 'reviewing' ? '<li>Our team is carefully reviewing your custom order request</li><li>We will contact you soon with any questions or updates</li>' : ''}
-                ${newStatus === 'in_progress' ? '<li>Your custom design is now being created!</li><li>We will keep you updated on the progress</li><li>Expected completion time will be communicated soon</li>' : ''}
+                ${newStatus === 'awaiting_payment' ? '<li>Your custom order quote is ready</li><li>Log in to your profile and pay the quoted amount to start production</li><li>Visit <a href="https://guzekustomz.com/profile">your profile</a> → Custom Orders</li>' : ''}
+                ${newStatus === 'in_progress' ? '<li>Payment received — your custom design is now being created!</li><li>Track live progress in your Profile → Custom Orders</li><li>Your estimated completion date is shown in your profile and on your receipt</li>' : ''}
                 ${newStatus === 'completed' ? '<li>Your custom order is ready!</li><li>We will contact you regarding pickup or delivery arrangements</li><li>Thank you for choosing Guze Kustomz!</li>' : ''}
                 ${newStatus === 'cancelled' ? '<li>If you have any questions about this cancellation, please contact our support team</li><li>We apologize for any inconvenience</li>' : ''}
                 ${newStatus === 'pending' ? '<li>Your order is pending review</li><li>We will process it as soon as possible</li>' : ''}
@@ -1933,7 +1705,7 @@ export async function sendCustomOrderStatusChangeEmail(orderData, oldStatus, new
   }
 }
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'guzekustomz@gmail.com';
+const ADMIN_EMAIL = CONFIG_ADMIN_EMAIL;
 
 // Send custom order confirmation email
 export async function sendCustomOrderConfirmationEmail(orderData) {
@@ -1944,9 +1716,15 @@ export async function sendCustomOrderConfirmationEmail(orderData) {
       email,
       phone,
       idea,
+      shoe_option,
       status,
       created_at
     } = orderData;
+
+    const shoeLabel =
+      shoe_option === 'own'
+        ? 'Customer’s own shoes (photo submitted)'
+        : 'GUZE company shoes (we provide the pair)';
 
     const formattedDate = new Date(created_at || Date.now()).toLocaleDateString('en-US', {
       weekday: 'long',
@@ -1956,7 +1734,7 @@ export async function sendCustomOrderConfirmationEmail(orderData) {
     });
 
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: email,
       subject: `Custom Order Confirmation - Order #${id}`,
       html: `
@@ -1973,6 +1751,7 @@ export async function sendCustomOrderConfirmationEmail(orderData) {
             </p>
             <p style="color: #555; line-height: 1.6; margin-bottom: 0;">
               <strong>Order ID:</strong> #${id}<br/>
+              <strong>Shoes:</strong> ${shoeLabel}<br/>
               <strong>Status:</strong> ${status?.replace('_', ' ').toUpperCase()}<br/>
               <strong>Submitted:</strong> ${formattedDate}
             </p>
@@ -2020,9 +1799,17 @@ export async function sendCustomOrderAdminNotificationEmail(orderData) {
       email,
       phone,
       idea,
+      shoe_option,
+      shoe_image_filename,
+      shoe_image_original_filename,
       created_at,
       images = []
     } = orderData;
+
+    const shoeLabel =
+      shoe_option === 'own'
+        ? 'Customer’s own shoes (photo submitted)'
+        : 'GUZE company shoes (we provide the pair)';
 
     const formattedDate = new Date(created_at || Date.now()).toLocaleString('en-US', {
       year: 'numeric',
@@ -2042,7 +1829,7 @@ export async function sendCustomOrderAdminNotificationEmail(orderData) {
       : '<li>No images provided</li>';
 
     const mailOptions = {
-      from: `"Guze Kustomz" <${emailConfig.auth.user}>`,
+      from: mailFrom(),
       to: ADMIN_EMAIL,
       subject: `New Custom Order Received - #${id}`,
       html: `
@@ -2058,6 +1845,7 @@ export async function sendCustomOrderAdminNotificationEmail(orderData) {
               <strong>Name:</strong> ${names}<br/>
               <strong>Email:</strong> ${email}<br/>
               <strong>Phone:</strong> ${phone}<br/>
+              <strong>Shoes:</strong> ${shoeLabel}<br/>
               <strong>Submitted:</strong> ${formattedDate}
             </p>
           </div>
@@ -2073,6 +1861,19 @@ export async function sendCustomOrderAdminNotificationEmail(orderData) {
               ${imageList}
             </ul>
           </div>
+
+          ${
+            shoe_option === 'own' && shoe_image_filename
+              ? `<div style="background-color: #fff; padding: 20px; border-radius: 6px; border-left: 4px solid #ff9800; margin-top: 20px;">
+            <h4 style="color: #333; margin-bottom: 10px;">Customer Shoe Photo</h4>
+            <p style="margin: 0;">
+              <a href="https://backend.guzekustomz.com/customOrderImage/${shoe_image_filename}" style="color: #007bff;">
+                ${shoe_image_original_filename || shoe_image_filename}
+              </a>
+            </p>
+          </div>`
+              : ''
+          }
         </div>
       `
     };
@@ -2082,6 +1883,337 @@ export async function sendCustomOrderAdminNotificationEmail(orderData) {
     return { success: true, messageId: info.messageId };
   } catch (error) {
     console.error('Error sending custom order admin notification email:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+// Send admin notification email when a return request is submitted
+export async function sendReturnRequestAdminNotification(returnData) {
+  try {
+    const {
+      id,
+      order_id,
+      order_item_id = null,
+      reason,
+      details = null,
+      user_name,
+      user_email,
+      order_number = null,
+      created_at
+    } = returnData;
+
+    const adminEmail = CONFIG_ADMIN_EMAIL;
+    const formattedDate = new Date(created_at || Date.now()).toLocaleString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    const mailOptions = {
+      from: mailFrom('Guze Returns System'),
+      to: adminEmail,
+      subject: `New Return Request - ${order_number ? `Order ${order_number}` : `Return #${id}`}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
+          <div style="text-align: center; margin-bottom: 30px; background: linear-gradient(135deg, #dc3545, #c82333); color: white; padding: 20px; border-radius: 8px;">
+            <h2 style="margin: 0 0 10px 0;">↩️ New Return Request</h2>
+            <p style="margin: 0; opacity: 0.9;">Return request #${id} has been submitted</p>
+          </div>
+
+          <div style="background-color: #f8f9fa; padding: 20px; border-radius: 6px; margin-bottom: 20px;">
+            <h3 style="color: #333; margin-bottom: 15px;">Return Information</h3>
+
+            <div style="background-color: white; padding: 20px; border-radius: 6px; border-left: 4px solid #007bff; margin-bottom: 20px;">
+              <h4 style="color: #333; margin-bottom: 15px;">👤 Customer Details</h4>
+              <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Name:</td>
+                  <td style="padding: 8px 0; color: #333;">${user_name || 'N/A'}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Email:</td>
+                  <td style="padding: 8px 0; color: #333;">${user_email ? `<a href="mailto:${user_email}">${user_email}</a>` : 'N/A'}</td>
+                </tr>
+              </table>
+            </div>
+
+            <div style="background-color: white; padding: 20px; border-radius: 6px; border-left: 4px solid #28a745; margin-bottom: 20px;">
+              <h4 style="color: #333; margin-bottom: 15px;">📦 Return Details</h4>
+              <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Return ID:</td>
+                  <td style="padding: 8px 0; color: #333; font-weight: bold;">#${id}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Order ID:</td>
+                  <td style="padding: 8px 0; color: #333;">${order_id}</td>
+                </tr>
+                ${order_number ? `
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Order Number:</td>
+                  <td style="padding: 8px 0; color: #333;">${order_number}</td>
+                </tr>
+                ` : ''}
+                ${order_item_id ? `
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Order Item ID:</td>
+                  <td style="padding: 8px 0; color: #333;">${order_item_id}</td>
+                </tr>
+                ` : ''}
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Reason:</td>
+                  <td style="padding: 8px 0; color: #333;">${reason}</td>
+                </tr>
+                ${details ? `
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Details:</td>
+                  <td style="padding: 8px 0; color: #333; white-space: pre-wrap;">${details}</td>
+                </tr>
+                ` : ''}
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Submitted:</td>
+                  <td style="padding: 8px 0; color: #333;">${formattedDate}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 8px 0; font-weight: bold; color: #555;">Status:</td>
+                  <td style="padding: 8px 0; color: #ffc107; font-weight: bold;">REQUESTED</td>
+                </tr>
+              </table>
+            </div>
+
+            <div style="background-color: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 6px; margin: 20px 0;">
+              <p style="color: #856404; margin: 0; font-weight: bold;">💡 Action Required</p>
+              <p style="color: #856404; margin: 5px 0 0 0;">Please review this return request in the admin dashboard and update its status.</p>
+            </div>
+          </div>
+
+          <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd;">
+            <p style="color: #888; font-size: 14px;">
+              This is an automated notification from the Guze Returns System.
+            </p>
+            <p style="color: #888; font-size: 14px; margin-top: 10px;">
+              © 2024 Guze Kustomz. All rights reserved.
+            </p>
+          </div>
+        </div>
+      `
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    console.log(`Admin return notification email sent for return #${id}:`, info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Error sending admin return notification email:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+function formatCustomOrderMoney(amount, currency = 'RWF') {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return '—';
+  if (String(currency).toUpperCase() === 'RWF') {
+    return `${Math.round(value).toLocaleString()} RWF`;
+  }
+  return `${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+}
+
+/** Email customer when admin sends a quote — includes amount, how to pay, and profile link. */
+export async function sendCustomOrderQuoteEmail(orderData) {
+  try {
+    const {
+      id,
+      names,
+      email,
+      quoted_price,
+      currency,
+      estimated_completion_date,
+      quote_message,
+      idea,
+    } = orderData;
+
+    const profileUrl = 'https://guzekustomz.com/profile';
+    const payUrl = `https://guzekustomz.com/custom-order/pay/${id}`;
+    const amountLabel = formatCustomOrderMoney(quoted_price, currency);
+    const eta = estimated_completion_date
+      ? new Date(estimated_completion_date).toLocaleDateString('en-US', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
+      : null;
+
+    const mailOptions = {
+      from: mailFrom(),
+      to: email,
+      subject: `Your Custom Order Quote — Pay ${amountLabel} | Order #${id}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
+          <h2 style="color: #333B8A; text-align: center;">Your custom order has been accepted</h2>
+          <p style="color: #555;">Hello ${names},</p>
+          <p style="color: #555; line-height: 1.6;">
+            Great news — we have reviewed your request and prepared your quote.
+            Pay the amount below to confirm your order and start the design process.
+          </p>
+          <div style="background: #FEF7DD; border-left: 4px solid #FFA500; padding: 16px; margin: 20px 0; border-radius: 6px;">
+            <p style="margin: 0 0 8px; color: #333;"><strong>Custom Order #${id}</strong></p>
+            <p style="margin: 0 0 8px; font-size: 22px; color: #333B8A; font-weight: bold;">Amount due: ${amountLabel}</p>
+            ${eta ? `<p style="margin: 0 0 8px; color: #555;">Estimated design completion: <strong>${eta}</strong></p>` : ''}
+            ${idea ? `<p style="margin: 8px 0 0; color: #666; font-size: 14px;"><strong>Your brief:</strong> ${String(idea).slice(0, 200)}${String(idea).length > 200 ? '…' : ''}</p>` : ''}
+          </div>
+          ${quote_message ? `<p style="color: #555; white-space: pre-wrap; background: #f8f9fa; padding: 12px; border-radius: 6px;"><strong>Message from GUZE:</strong><br>${quote_message}</p>` : ''}
+          <div style="background: #eef2ff; padding: 16px; border-radius: 8px; margin: 20px 0;">
+            <p style="margin: 0 0 10px; font-weight: bold; color: #333B8A;">How to pay</p>
+            <ol style="margin: 0; padding-left: 20px; color: #555; line-height: 1.8;">
+              <li>Click <strong>Pay now</strong> below (or open your profile → Custom Orders)</li>
+              <li>Choose <strong>MTN / Airtel Mobile Money</strong> or <strong>Visa / Mastercard</strong></li>
+              <li>Complete payment — you will receive a <strong>PDF receipt</strong> by email</li>
+              <li>Track design progress in your profile until completion</li>
+            </ol>
+          </div>
+          <div style="text-align: center; margin: 28px 0;">
+            <a href="${payUrl}" style="display: inline-block; background: #FFA500; color: #fff; padding: 14px 28px; border-radius: 999px; text-decoration: none; font-weight: bold;">Pay ${amountLabel} now</a>
+          </div>
+          <p style="color: #666; font-size: 14px; text-align: center;">
+            Profile: <a href="${profileUrl}">guzekustomz.com/profile</a> → <strong>Custom Orders</strong>
+          </p>
+          <p style="color: #888; font-size: 12px; text-align: center; margin-top: 16px;">
+            Questions? Email <a href="mailto:support@guzekustomz.com">support@guzekustomz.com</a>
+          </p>
+        </div>
+      `,
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Error sending custom order quote email:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function buildCustomOrderReceiptAttachment(orderData, paymentMethod = 'Online Payment') {
+  const {
+    id,
+    names,
+    email,
+    phone,
+    idea,
+    quoted_price,
+    currency,
+    paid_at,
+    estimated_completion_date,
+    quote_message,
+  } = orderData;
+
+  const formattedAmount = formatCustomOrderMoney(quoted_price, currency);
+  const transactionDate = paid_at
+    ? new Date(paid_at).toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+
+  const estimatedCompletion = estimated_completion_date
+    ? new Date(estimated_completion_date).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : null;
+
+  const pdfBuffer = await generateCustomOrderReceiptPdf({
+    orderId: id,
+    customerName: names,
+    customerEmail: email,
+    customerPhone: phone,
+    idea,
+    formattedAmount,
+    currency: currency || 'RWF',
+    paymentMethod,
+    transactionDate,
+    estimatedCompletion,
+    quoteMessage: quote_message,
+  });
+
+  const pdfFilename = `Receipt-CO-${id}.pdf`;
+  return { pdfBuffer, pdfFilename, formattedAmount, transactionDate, paymentMethod };
+}
+
+/** Email customer when payment is received — includes PDF receipt attachment. */
+export async function sendCustomOrderPaymentReceivedEmail(orderData, { manual = false, paymentMethod } = {}) {
+  try {
+    const { id, names, email, estimated_completion_date, idea } = orderData;
+    const resolvedMethod =
+      paymentMethod || (manual ? 'Manual / Bank / Cash' : 'Online Payment');
+
+    const { pdfBuffer, pdfFilename, formattedAmount, transactionDate } =
+      await buildCustomOrderReceiptAttachment(orderData, resolvedMethod);
+
+    const eta = estimated_completion_date
+      ? new Date(estimated_completion_date).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
+      : null;
+
+    const profileUrl = 'https://guzekustomz.com/profile';
+
+    const mailOptions = {
+      from: mailFrom(),
+      to: email,
+      subject: `Payment Confirmed — Receipt for Custom Order #${id}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #333;">
+          <div style="text-align: center; margin-bottom: 24px; padding: 24px; background: linear-gradient(135deg, #16a34a, #15803d); color: white; border-radius: 12px;">
+            <h1 style="margin: 0 0 8px 0; font-size: 24px;">Payment Confirmed</h1>
+            <p style="margin: 0; opacity: 0.95;">Your custom order payment was successful.</p>
+          </div>
+          <p>Dear ${names},</p>
+          <p>
+            Thank you! We received <strong>${formattedAmount}</strong> for <strong>Custom Order #${id}</strong>.
+            ${manual ? 'Our team recorded your payment.' : 'Your online payment was processed successfully.'}
+          </p>
+          <p>Your order is now <strong style="color: #333B8A;">In Progress</strong> — our design team has started working on your custom piece.</p>
+          <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0;">
+            <p style="margin: 0 0 8px;"><strong>Amount paid:</strong> ${formattedAmount}</p>
+            <p style="margin: 0 0 8px;"><strong>Payment method:</strong> ${resolvedMethod}</p>
+            <p style="margin: 0 0 8px;"><strong>Payment date:</strong> ${transactionDate}</p>
+            ${eta ? `<p style="margin: 0;"><strong>Estimated completion:</strong> ${eta}</p>` : ''}
+            ${idea ? `<p style="margin: 12px 0 0; color: #555; font-size: 14px;"><strong>Your brief:</strong> ${String(idea).slice(0, 180)}${String(idea).length > 180 ? '…' : ''}</p>` : ''}
+          </div>
+          <p>Your full receipt is attached as a <strong>PDF file</strong> (${pdfFilename}). Please save it for your records.</p>
+          <p style="text-align: center; margin: 24px 0;">
+            <a href="${profileUrl}" style="display: inline-block; background: #333B8A; color: #fff; padding: 12px 24px; border-radius: 999px; text-decoration: none; font-weight: bold;">Track order progress</a>
+          </p>
+          <p style="font-size: 14px; color: #666; text-align: center;">
+            Profile → Custom Orders to see live progress updates.
+          </p>
+        </div>
+      `,
+      attachments: [
+        {
+          filename: pdfFilename,
+          content: pdfBuffer,
+          contentType: 'application/pdf',
+        },
+      ],
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Error sending custom order payment email:', error);
     return { success: false, error: error.message };
   }
 }

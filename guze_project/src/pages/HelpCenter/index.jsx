@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Helmet } from 'react-helmet';
 import { HiOutlineQuestionMarkCircle, HiOutlineChevronDown, HiOutlineChevronRight } from 'react-icons/hi2';
 import LoadingScreen from '~components/LoadingScreen';
+import Seo from '~components/SEO/Seo';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
 const HelpCenter = () => {
@@ -67,10 +67,15 @@ const HelpCenter = () => {
 
   return (
     <>
-      <Helmet>
-        <title>Help Center - GUZE</title>
-        <meta name="description" content="Find answers to frequently asked questions about GUZE's custom design services, orders, and more." />
-      </Helmet>
+      <Seo
+        title="Help Center"
+        description="Find answers to frequently asked questions about GUZE Kustomz custom design services, orders, payments, and delivery in Rwanda."
+        path="/help"
+        breadcrumbs={[
+          { name: 'Home', path: '/' },
+          { name: 'Help Center' },
+        ]}
+      />
 
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Header */}

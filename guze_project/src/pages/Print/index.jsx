@@ -1,26 +1,19 @@
-import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FaArrowLeft } from 'react-icons/fa';
 import SwipeableImageGallery from '~components/gallery/SwipeableImageGallery';
 import ImagePlaceholder from '~assets/img/img-gitanu-png.png';
-import { formatFrw } from '~components/CurrencySelector';
+import {
+  formatCurrencySync,
+  formatFrw,
+  getSelectedCurrency,
+  currencies,
+} from '~components/CurrencySelector';
 import { extractGalleryImageUrls, DEFAULT_IMAGE_BASE } from '~utils/galleryImages';
+import { resolvePrintConfig } from '~utils/galleryPrint';
 import { useAuth } from '~contexts/AuthContext';
 import { navigateToCheckout } from '~utils/checkoutAuth';
-
-const PRINT_SIZES = [
-  { id: '39', label: 'Standard', price: 39 },
-  { id: '59', label: 'Medium', price: 59 },
-  { id: '109', label: 'Large', price: 109 },
-  { id: '139', label: 'Extra large', price: 139 },
-];
-
-const FRAMED_ADD_USD = 30;
-const CANVAS_ADD_USD = 60;
-const USD_TO_RWF = 1300;
-
-const toRwf = (usd) => Math.round(usd * USD_TO_RWF);
+import { API_BASE_URL } from '~config/api';
 
 const Print = () => {
   const location = useLocation();
@@ -30,10 +23,22 @@ const Print = () => {
   const artworkIdFromQuery = urlParams.get('id');
 
   const [artwork, setArtwork] = useState(location.state?.artwork || null);
-  const [selectedSize, setSelectedSize] = useState('39');
+  const [selectedSizeId, setSelectedSizeId] = useState('');
   const [framed, setFramed] = useState(false);
   const [canvas, setCanvas] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [selectedCurrency, setSelectedCurrency] = useState(() => getSelectedCurrency());
+
+  useEffect(() => {
+    const handleCurrencyUpdate = () => setSelectedCurrency(getSelectedCurrency());
+    window.addEventListener('currency:updated', handleCurrencyUpdate);
+    return () => window.removeEventListener('currency:updated', handleCurrencyUpdate);
+  }, []);
+
+  const formatDisplayPrice = (amountRwf) => {
+    if (selectedCurrency === 'RWF') return formatFrw(amountRwf);
+    return formatCurrencySync(amountRwf, selectedCurrency);
+  };
 
   useEffect(() => {
     if (artwork || !artworkIdFromQuery) return;
@@ -50,25 +55,46 @@ const Print = () => {
     fetchArtwork();
   }, [artwork, artworkIdFromQuery, navigate]);
 
+  const printConfig = useMemo(() => resolvePrintConfig(artwork), [artwork]);
+  const enabledSizes = printConfig.sizes;
+
+  useEffect(() => {
+    if (enabledSizes.length === 0) return;
+    if (!enabledSizes.some((s) => s.id === selectedSizeId)) {
+      setSelectedSizeId(enabledSizes[0].id);
+    }
+  }, [enabledSizes, selectedSizeId]);
+
+  useEffect(() => {
+    if (!artwork) return;
+    if (!printConfig.available) {
+      navigate(artworkIdFromQuery ? `/buy?id=${artworkIdFromQuery}` : '/artgallery');
+    }
+  }, [artwork, printConfig.available, artworkIdFromQuery, navigate]);
+
   const images = useMemo(() => extractGalleryImageUrls(artwork), [artwork]);
 
   useEffect(() => {
     setCurrentImageIndex(0);
   }, [artwork?.id]);
 
-  const totalUsd = useMemo(() => {
-    const base = PRINT_SIZES.find((s) => s.id === selectedSize)?.price ?? 39;
-    return base + (framed ? FRAMED_ADD_USD : 0) + (canvas ? CANVAS_ADD_USD : 0);
-  }, [selectedSize, framed, canvas]);
+  const selectedSize = enabledSizes.find((s) => s.id === selectedSizeId) || enabledSizes[0];
 
-  const totalRwf = toRwf(totalUsd);
+  const totalRwf = useMemo(() => {
+    const base = Number(selectedSize?.price_rwf) || 0;
+    return (
+      base +
+      (framed ? printConfig.framedExtraRwf : 0) +
+      (canvas ? printConfig.canvasExtraRwf : 0)
+    );
+  }, [selectedSize, framed, canvas, printConfig.framedExtraRwf, printConfig.canvasExtraRwf]);
 
   const handleOrderNow = () => {
-    const sizeLabel = PRINT_SIZES.find((s) => s.id === selectedSize)?.label ?? selectedSize;
+    if (!selectedSize) return;
     const options = [
-      `Print size: ${sizeLabel} ($${selectedSize})`,
-      framed ? 'Framed (+$30)' : null,
-      canvas ? 'Canvas (+$60)' : null,
+      `Print size: ${selectedSize.label} (${formatFrw(selectedSize.price_rwf)})`,
+      framed ? `Framed (+${formatFrw(printConfig.framedExtraRwf)})` : null,
+      canvas ? `Canvas (+${formatFrw(printConfig.canvasExtraRwf)})` : null,
     ]
       .filter(Boolean)
       .join(', ');
@@ -76,7 +102,7 @@ const Print = () => {
     const cartData = {
       items: [
         {
-          id: `print-${artwork?.id}-${selectedSize}`,
+          id: `print-${artwork?.id}-${selectedSize.id}`,
           product_id: artwork?.id,
           name: `${artwork?.title || 'Artwork'} — Print copy`,
           product_name: `${artwork?.title || 'Artwork'} — Print copy`,
@@ -88,8 +114,8 @@ const Print = () => {
           description: options,
           product_description: options,
           material: 'Print',
-          size: sizeLabel,
-          details: { material: 'Print', size: sizeLabel, framed, canvas },
+          size: selectedSize.label,
+          details: { material: 'Print', size: selectedSize.label, framed, canvas },
         },
       ],
       subtotal: totalRwf,
@@ -116,7 +142,9 @@ const Print = () => {
     });
   };
 
-  if (!artwork) return null;
+  if (!artwork || !printConfig.available || enabledSizes.length === 0) return null;
+
+  const currencyName = currencies.find((c) => c.code === selectedCurrency)?.name;
 
   return (
     <div className="bg-secondary min-h-screen pt-20 sm:pt-24 pb-10 px-4 sm:px-6">
@@ -131,7 +159,6 @@ const Print = () => {
         </button>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-stretch bg-white rounded-2xl p-4 sm:p-6 shadow-guze">
-          {/* Image column — fixed frame; dots stay here */}
           <div className="flex flex-col min-h-[320px] lg:min-h-full">
             <SwipeableImageGallery
               images={images}
@@ -159,37 +186,41 @@ const Print = () => {
             )}
           </div>
 
-          {/* Details — stretches with image column height */}
           <div className="flex flex-col justify-between gap-6 lg:pl-2">
             <div className="space-y-5">
               <h1 className="text-2xl sm:text-3xl font-bold text-primary">{artwork.title}</h1>
 
               <div className="space-y-2 text-sm sm:text-base text-gray-700 border-l-4 border-accent pl-4">
-                <p>
-                  Please understand that you&apos;re buying a <strong>copy</strong> of the artwork,
-                  not the original painting.
-                </p>
+                <p>{printConfig.disclaimer}</p>
                 <p className="text-gray-500">Shipping calculated at checkout.</p>
               </div>
 
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
-                  Print size (USD base)
+                  Print size
+                  {selectedCurrency !== 'RWF' && currencyName ? ` (${selectedCurrency})` : ''}
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {PRINT_SIZES.map((size) => (
+                  {enabledSizes.map((size) => (
                     <button
                       key={size.id}
                       type="button"
-                      onClick={() => setSelectedSize(size.id)}
+                      onClick={() => setSelectedSizeId(size.id)}
                       className={`rounded-xl border-2 px-2 py-3 text-center transition-all ${
-                        selectedSize === size.id
+                        selectedSizeId === size.id
                           ? 'border-primary bg-primary/10 text-primary font-bold'
                           : 'border-gray-200 hover:border-primary/40'
                       }`}
                     >
-                      <span className="block text-lg font-bold">${size.id}</span>
-                      <span className="block text-xs text-gray-500">{size.label}</span>
+                      <span className="block text-sm sm:text-base font-bold leading-tight">
+                        {formatDisplayPrice(size.price_rwf)}
+                      </span>
+                      {selectedCurrency !== 'RWF' && (
+                        <span className="block text-[10px] text-gray-400 line-through mt-0.5">
+                          {formatFrw(size.price_rwf)}
+                        </span>
+                      )}
+                      <span className="block text-xs text-gray-500 mt-1">{size.label}</span>
                     </button>
                   ))}
                 </div>
@@ -204,7 +235,10 @@ const Print = () => {
                     className="h-4 w-4 rounded text-primary focus:ring-primary"
                   />
                   <span className="text-sm text-gray-800">
-                    Framed <span className="text-gray-500">(+ ${FRAMED_ADD_USD})</span>
+                    Framed{' '}
+                    <span className="text-gray-500">
+                      (+ {formatDisplayPrice(printConfig.framedExtraRwf)})
+                    </span>
                   </span>
                 </label>
                 <label className="flex items-center gap-3 cursor-pointer">
@@ -215,7 +249,10 @@ const Print = () => {
                     className="h-4 w-4 rounded text-primary focus:ring-primary"
                   />
                   <span className="text-sm text-gray-800">
-                    Canvas <span className="text-gray-500">(+ ${CANVAS_ADD_USD} per size)</span>
+                    Canvas{' '}
+                    <span className="text-gray-500">
+                      (+ {formatDisplayPrice(printConfig.canvasExtraRwf)})
+                    </span>
                   </span>
                 </label>
               </div>
@@ -223,13 +260,15 @@ const Print = () => {
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-4 pt-2">
               <div className="guze-print-price text-center sm:text-left">
-                <span className="block text-xs text-gray-500 mb-0.5">Total (approx.)</span>
+                <span className="block text-xs text-gray-500 mb-0.5">Total</span>
                 <span className="text-2xl sm:text-3xl font-bold text-primary">
-                  {formatFrw(totalRwf)}
+                  {formatDisplayPrice(totalRwf)}
                 </span>
-                <span className="block text-xs text-gray-400 mt-0.5">
-                  (${totalUsd} USD equivalent)
-                </span>
+                {selectedCurrency !== 'RWF' && (
+                  <span className="block text-xs text-gray-400 mt-0.5">
+                    {formatFrw(totalRwf)} · {currencyName}
+                  </span>
+                )}
               </div>
               <button
                 type="button"

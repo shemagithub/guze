@@ -7,7 +7,9 @@ import ArtworkDetailLayout from '~components/gallery/ArtworkDetailLayout';
 import ArtworkFullscreenModal from '~components/gallery/ArtworkFullscreenModal';
 import ImagePlaceholder from '~assets/img/img-gitanu-png.png';
 import { extractGalleryImageUrls, DEFAULT_IMAGE_BASE } from '~utils/galleryImages';
+import { isPrintAvailable } from '~utils/galleryPrint';
 import LoadingScreen from '~components/LoadingScreen';
+import Seo from '~components/SEO/Seo';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
 import {
@@ -224,6 +226,7 @@ const ArtworkCard = ({ artwork }) => {
       >
         BUY NOW
       </button>
+      {isPrintAvailable(artwork) && (
       <button
         type="button"
         onClick={handlePrintClick}
@@ -231,6 +234,7 @@ const ArtworkCard = ({ artwork }) => {
       >
         PRINT
       </button>
+      )}
       <button
         type="button"
         onClick={handleAddToCart}
@@ -357,6 +361,16 @@ const ArtGalleryPage = () => {
   };
 
   return (
+    <>
+    <Seo
+      title="Art Gallery"
+      description="Explore the GUZE art gallery — original artworks, prints, and creative pieces from talented artists in Kigali, Rwanda."
+      path="/artgallery"
+      breadcrumbs={[
+        { name: 'Home', path: '/' },
+        { name: 'Art Gallery' },
+      ]}
+    />
     <div className="bg-[#FEF7DD] min-h-screen pt-20 sm:pt-24 md:pt-28 pb-8 sm:pb-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header with Navigation */}
@@ -429,6 +443,7 @@ const ArtGalleryPage = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 

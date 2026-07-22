@@ -1,9 +1,11 @@
 import { ImagePreview } from "../components";
+import GalleryPrintSettings from "../components/GalleryPrintSettings";
 import { HiOutlineChevronRight, HiOutlinePlus, HiOutlineX } from "react-icons/hi";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGallery } from "../hooks/useGallery";
 import { CreateGalleryData } from "../utils/galleryApi";
+import { DEFAULT_GALLERY_PRINT_FORM } from "../utils/galleryPrintDefaults";
 import { isValidImageFile, isValidImageSize, formatImageSize } from "../utils/imageUtils";
 
 const CreateGalleryItem = () => {
@@ -27,6 +29,7 @@ const CreateGalleryItem = () => {
   }>({});
 
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [printSettings, setPrintSettings] = useState(DEFAULT_GALLERY_PRINT_FORM);
   const [loading, setLoading] = useState(false);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -91,12 +94,10 @@ const CreateGalleryItem = () => {
       
       const galleryDataWithImages = {
         ...formData,
+        ...printSettings,
         ...imageFiles,
         price: Number(formData.price) || 0,
       };
-      
-      console.log('Submitting gallery data:', galleryDataWithImages);
-      console.log('Image files:', imageFiles);
       
       await createGalleryItem(galleryDataWithImages);
       navigate('/gallery');
@@ -240,6 +241,8 @@ const CreateGalleryItem = () => {
                       </div>
                     </div>
                   </div>
+
+                  <GalleryPrintSettings value={printSettings} onChange={setPrintSettings} />
                 </div>
 
                 {/* Images */}

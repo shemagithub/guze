@@ -29,7 +29,14 @@ import subscriptionsRouter from './routes/subscriptions.js';
 import couponsRouter from './routes/coupons.js';
 import customOrdersRouter from './routes/customOrders.js';
 import paymentsRouter from './routes/payments.js';
+import deliveryFeesRouter from './routes/deliveryFees.js';
+import pricingRegionsRouter from './routes/pricingRegions.js';
+import mailboxRouter from './routes/mailbox.js';
+import { xentriPayCallback } from './controllers/xentriPay.js';
 import bookingReminderService from './services/bookingReminderService.js';
+import { ensureDeliveryFeesTable } from './services/deliveryFeeService.js';
+import { ensurePricingRegionsTable } from './services/pricingRegionService.js';
+import { ensureGalleryPrintColumns } from './services/galleryPrintService.js';
 
 dotenv.config();
 
@@ -361,10 +368,46 @@ async function ensureCouponsTable() {
   }
 }
 
+async function ensureDeliveryFeesTableSafe() {
+  try {
+    const connection = await pool.getConnection();
+    connection.release();
+    await ensureDeliveryFeesTable();
+    console.log('✅ Ensured delivery_fees table exists');
+  } catch (err) {
+    console.error('❌ Failed to ensure delivery_fees table:', err.message);
+  }
+}
+
+async function ensurePricingRegionsTableSafe() {
+  try {
+    const connection = await pool.getConnection();
+    connection.release();
+    await ensurePricingRegionsTable();
+    console.log('✅ Ensured pricing_regions table exists');
+  } catch (err) {
+    console.error('❌ Failed to ensure pricing_regions table:', err.message);
+  }
+}
+
+async function ensureGalleryPrintColumnsSafe() {
+  try {
+    const connection = await pool.getConnection();
+    connection.release();
+    await ensureGalleryPrintColumns();
+    console.log('✅ Ensured gallery print columns exist');
+  } catch (err) {
+    console.error('❌ Failed to ensure gallery print columns:', err.message);
+  }
+}
+
 setTimeout(() => {
   ensureContactInfoTable();
   ensureSubscriptionsTable();
   ensureCouponsTable();
+  ensureDeliveryFeesTableSafe();
+  ensurePricingRegionsTableSafe();
+  ensureGalleryPrintColumnsSafe();
 }, 2000);
 async function ensureWishlistTable() {
   try {
@@ -955,11 +998,79 @@ async function ensureCustomOrdersTables() {
     `;
     await pool.query(createImagesSql);
     console.log('✅ Ensured custom_order_images table exists');
+    await migrateCustomOrdersColumns();
   } catch (err) {
     console.error('❌ Failed to ensure custom_orders tables:', err.message);
     if (err.code === 'ETIMEDOUT') {
       console.log('💡 This is likely a database connection timeout. Make sure MySQL is running.');
     }
+  }
+}
+
+async function migrateCustomOrdersColumns() {
+  try {
+    const [cols] = await pool.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'custom_orders'`
+    );
+    const existing = new Set(cols.map((c) => c.COLUMN_NAME));
+
+    const addColumn = async (sql) => {
+      try {
+        await pool.query(sql);
+      } catch (e) {
+        if (e.code !== 'ER_DUP_FIELDNAME') throw e;
+      }
+    };
+
+    if (!existing.has('quoted_price')) {
+      await addColumn('ALTER TABLE custom_orders ADD COLUMN quoted_price DECIMAL(12,2) NULL AFTER status');
+    }
+    if (!existing.has('currency')) {
+      await addColumn("ALTER TABLE custom_orders ADD COLUMN currency VARCHAR(10) NOT NULL DEFAULT 'RWF' AFTER quoted_price");
+    }
+    if (!existing.has('payment_status')) {
+      await addColumn(
+        "ALTER TABLE custom_orders ADD COLUMN payment_status ENUM('none','awaiting_payment','paid','failed') NOT NULL DEFAULT 'none' AFTER currency"
+      );
+    }
+    if (!existing.has('estimated_completion_date')) {
+      await addColumn('ALTER TABLE custom_orders ADD COLUMN estimated_completion_date DATE NULL AFTER payment_status');
+    }
+    if (!existing.has('quote_message')) {
+      await addColumn('ALTER TABLE custom_orders ADD COLUMN quote_message TEXT NULL AFTER estimated_completion_date');
+    }
+    if (!existing.has('quoted_at')) {
+      await addColumn('ALTER TABLE custom_orders ADD COLUMN quoted_at TIMESTAMP NULL AFTER quote_message');
+    }
+    if (!existing.has('paid_at')) {
+      await addColumn('ALTER TABLE custom_orders ADD COLUMN paid_at TIMESTAMP NULL AFTER quoted_at');
+    }
+    if (!existing.has('shoe_option')) {
+      await addColumn(
+        "ALTER TABLE custom_orders ADD COLUMN shoe_option ENUM('company', 'own') NOT NULL DEFAULT 'company' AFTER idea"
+      );
+    }
+    if (!existing.has('shoe_image_filename')) {
+      await addColumn(
+        'ALTER TABLE custom_orders ADD COLUMN shoe_image_filename VARCHAR(255) NULL AFTER shoe_option'
+      );
+    }
+    if (!existing.has('shoe_image_original_filename')) {
+      await addColumn(
+        'ALTER TABLE custom_orders ADD COLUMN shoe_image_original_filename VARCHAR(255) NULL AFTER shoe_image_filename'
+      );
+    }
+
+    await pool.query(`
+      ALTER TABLE custom_orders
+      MODIFY COLUMN status ENUM('pending', 'reviewing', 'awaiting_payment', 'in_progress', 'completed', 'cancelled')
+      DEFAULT 'pending'
+    `);
+
+    console.log('✅ Custom orders payment columns migrated');
+  } catch (err) {
+    console.error('❌ Custom orders column migration:', err.message);
   }
 }
 
@@ -1055,6 +1166,9 @@ app.use('/api/contact', contactRouter);
 app.use('/api/bookings', bookingRouter);
 app.use('/api/services', servicesRouter);
 app.use('/api/orders', ordersRouter);
+// Public — XentriPay/UrubutoPay card return (GET) must not require auth
+app.get('/api/payments/xentripay/callback', xentriPayCallback);
+app.post('/api/payments/xentripay/callback', xentriPayCallback);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/login-history', loginHistoryRouter);
 app.use('/api/company-settings', companySettingsRouter);
@@ -1064,6 +1178,9 @@ app.use('/api/help-center', helpCenterRouter);
 app.use('/api/contactinfo', contactinfoRouter);
 app.use('/api/subscriptions', subscriptionsRouter);
 app.use('/api/coupons', couponsRouter);
+app.use('/api/delivery-fees', deliveryFeesRouter);
+app.use('/api/pricing-regions', pricingRegionsRouter);
+app.use('/api/mailbox', mailboxRouter);
 app.use('/api/hero', heroRouter);
 app.use('/api/custom-orders', customOrdersRouter);
 
@@ -1221,7 +1338,7 @@ app.use((err, req, res, next) => {
 });
 
 app.get('/', (req, res) => {
-  res.send('backend scholarhship services backend is running!');
+  res.send('backend guzekustomz services backend is running!');
 });
 
 app.get('/health', async (req, res) => {

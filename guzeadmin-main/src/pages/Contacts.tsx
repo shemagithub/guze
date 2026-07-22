@@ -1,5 +1,7 @@
 import { HiOutlinePhone, HiOutlineUser, HiOutlineTrash, HiOutlineEye, HiOutlinePlus } from "react-icons/hi2";
 import { useState, useEffect } from "react";
+import { TablePaginationFooter } from "../components";
+import { useClientPagination } from "../hooks/useClientPagination";
 
 interface Contact {
   id: number;
@@ -21,6 +23,16 @@ const Contacts = () => {
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
   const [showModal, setShowModal] = useState(false);
   
+
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    totalPages,
+    totalItems,
+    paginatedItems,
+  } = useClientPagination(contacts);
 
   const API_BASE_URL = 'https://backend.guzekustomz.com/api';
 
@@ -162,7 +174,7 @@ const Contacts = () => {
                     </tr>
                   </thead>
                   <tbody className="bg-white dark:bg-primary-dark divide-y divide-gray-200 dark:divide-gray-600">
-                    {contacts.map((contact) => (
+                    {paginatedItems.map((contact) => (
                       <tr key={contact.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm font-medium text-primary dark:text-secondary">
@@ -208,6 +220,16 @@ const Contacts = () => {
                 </table>
                 </div>
               </div>
+
+              <TablePaginationFooter
+                currentPage={page}
+                totalPages={totalPages}
+                totalItems={totalItems}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                className="border-t border-gray-200 px-4 dark:border-gray-600"
+              />
             </div>
           )}
         </div>

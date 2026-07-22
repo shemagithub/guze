@@ -1,18 +1,16 @@
-const API_BASE_URL = 'https://backend.guzekustomz.com/api/help-center';
+import { API_BASE_URL } from '../config/api';
+import { getAuthHeaders } from '../utils/auth';
+
+const HELP_CENTER_BASE = `${API_BASE_URL}/help-center`;
 
 class HelpCenterService {
-  // Get all help center content (admin)
   static async getAllContent() {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}`, {
+      const response = await fetch(`${HELP_CENTER_BASE}`, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
+        headers: getAuthHeaders(),
       });
-      
+
       const data = await response.json();
       return data;
     } catch (error) {
@@ -21,16 +19,13 @@ class HelpCenterService {
     }
   }
 
-  // Get public help center content (no auth)
   static async getPublicContent() {
     try {
-      const response = await fetch(`${API_BASE_URL}/public`, {
+      const response = await fetch(`${HELP_CENTER_BASE}/public`, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
+        headers: { 'Content-Type': 'application/json' },
       });
-      
+
       const data = await response.json();
       return data;
     } catch (error) {
@@ -39,18 +34,13 @@ class HelpCenterService {
     }
   }
 
-  // Get single help center item
   static async getItem(id) {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}/${id}`, {
+      const response = await fetch(`${HELP_CENTER_BASE}/${id}`, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
+        headers: getAuthHeaders(),
       });
-      
+
       const data = await response.json();
       return data;
     } catch (error) {
@@ -59,19 +49,14 @@ class HelpCenterService {
     }
   }
 
-  // Create new help center item
   static async createItem(itemData) {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}`, {
+      const response = await fetch(`${HELP_CENTER_BASE}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(itemData)
+        headers: getAuthHeaders(),
+        body: JSON.stringify(itemData),
       });
-      
+
       const data = await response.json();
       return data;
     } catch (error) {
@@ -80,19 +65,14 @@ class HelpCenterService {
     }
   }
 
-  // Update help center item
   static async updateItem(id, updateData) {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}/${id}`, {
+      const response = await fetch(`${HELP_CENTER_BASE}/${id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(updateData)
+        headers: getAuthHeaders(),
+        body: JSON.stringify(updateData),
       });
-      
+
       const data = await response.json();
       return data;
     } catch (error) {
@@ -101,18 +81,13 @@ class HelpCenterService {
     }
   }
 
-  // Delete help center item
   static async deleteItem(id) {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}/${id}`, {
+      const response = await fetch(`${HELP_CENTER_BASE}/${id}`, {
         method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
+        headers: getAuthHeaders(),
       });
-      
+
       const data = await response.json();
       return data;
     } catch (error) {
@@ -121,19 +96,14 @@ class HelpCenterService {
     }
   }
 
-  // Update multiple items
   static async updateMultipleItems(items) {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}/multiple/update`, {
+      const response = await fetch(`${HELP_CENTER_BASE}/multiple/update`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ items })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ items }),
       });
-      
+
       const data = await response.json();
       return data;
     } catch (error) {
@@ -142,19 +112,14 @@ class HelpCenterService {
     }
   }
 
-  // Reorder items
   static async reorderItems(items) {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}/reorder`, {
+      const response = await fetch(`${HELP_CENTER_BASE}/reorder`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ items })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ items }),
       });
-      
+
       const data = await response.json();
       return data;
     } catch (error) {

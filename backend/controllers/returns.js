@@ -1,4 +1,5 @@
 import { pool } from '../index.js';
+import { sendReturnRequestAdminNotification } from '../services/emailService.js';
 
 const ensureReturnsTableSQL = `
 CREATE TABLE IF NOT EXISTS order_returns (
@@ -51,7 +52,33 @@ export const createReturnRequest = async (req, res) => {
       [userId, order_id, order_item_id, reason, details, 'requested']
     );
     const [rows] = await pool.query('SELECT * FROM order_returns WHERE id = ?', [result.insertId]);
-    return res.status(201).json({ success: true, returnRequest: rows[0] });
+    const returnRequest = rows[0];
+
+    pool.query(`
+      SELECT u.name as user_name, u.email as user_email, o.order_number
+      FROM users u
+      LEFT JOIN orders o ON o.id = ?
+      WHERE u.id = ?
+    `, [order_id, userId])
+      .then(([userRows]) => {
+        const userInfo = userRows[0] || {};
+        return sendReturnRequestAdminNotification({
+          ...returnRequest,
+          user_name: userInfo.user_name,
+          user_email: userInfo.user_email,
+          order_number: userInfo.order_number
+        });
+      })
+      .then((emailResult) => {
+        if (emailResult.success) {
+          console.log(`Admin return notification sent for return #${returnRequest.id}`);
+        } else {
+          console.error('Failed to send admin return notification:', emailResult.error);
+        }
+      })
+      .catch((err) => console.error('Failed to send admin return notification:', err));
+
+    return res.status(201).json({ success: true, returnRequest });
   } catch (error) {
     console.error('createReturnRequest error:', error);
     return res.status(500).json({ success: false, error: 'Failed to create return request' });

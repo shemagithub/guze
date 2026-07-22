@@ -1,0 +1,25 @@
+User-agent: *
+Allow: /
+
+# Private / transactional pages (Google SEO Starter Guide: opt out of non-public content)
+Disallow: /login
+Disallow: /verification
+Disallow: /profile
+Disallow: /checkout
+Disallow: /payment
+Disallow: /paymentgallery
+Disallow: /payment-return
+Disallow: /choose-payment-method
+Disallow: /complete-order
+Disallow: /orders/
+Disallow: /cart
+Disallow: /wishlist
+Disallow: /buy
+Disallow: /print
+Disallow: /transactions
+
+Sitemap: https://guzekustomz.com/sitemap.xml
+
+# LLM / agent guidance
+# https://llmstxt.org/
+LLMs: https://guzekustomz.com/llms.txt

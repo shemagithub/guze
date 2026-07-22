@@ -73,6 +73,18 @@
             ],
             "~config/*": [
                 "src/config/*"
+            ],
+            "~PaymentReturn/*": [
+                "src/pages/PaymentReturn/*"
+            ],
+            "~CompleteOrder/*": [
+                "src/pages/CompleteOrder/*"
+            ],
+            "~SEO/*": [
+                "src/components/SEO/*"
+            ],
+            "~CustomOrderPayment/*": [
+                "src/pages/CustomOrderPayment/*"
             ]
         }
     }

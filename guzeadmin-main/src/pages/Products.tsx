@@ -1,19 +1,19 @@
-﻿import {
+import {
   ExportDropdown,
   GuzeAddButton,
   GuzeFilterPanel,
   GuzeSearchField,
   GuzeSortPanel,
-  Pagination,
   PanelNumberRange,
   PanelRadioGroup,
   ProductTable,
-  RowsPerPage,
+  TablePaginationFooter,
 } from "../components";
 import { HiOutlineChevronRight } from "react-icons/hi";
 import { formatFrw } from "../utils/currency";
 import { exportTableData, type ExportFormat } from "../utils/exportFile";
 import { useProducts } from "../hooks/useProducts";
+import { useClientPagination } from "../hooks/useClientPagination";
 import { useState, useCallback, useEffect } from "react";
 
 const Products = () => {
@@ -92,6 +92,16 @@ const Products = () => {
         return 0;
     }
   });
+
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    totalPages,
+    totalItems,
+    paginatedItems,
+  } = useClientPagination(sortedProducts);
 
   const filtersActive =
     priceRange.min > 0 || priceRange.max < 10000;
@@ -214,21 +224,25 @@ const Products = () => {
           {/* Products Count */}
           <div className="mt-4">
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Showing {sortedProducts.length} product{sortedProducts.length !== 1 ? 's' : ''}
+              Showing {totalItems} product{totalItems !== 1 ? 's' : ''}
             </p>
           </div>
 
           <ProductTable
-            products={sortedProducts}
+            products={paginatedItems}
             onDelete={handleDelete}
             onProductPatch={patchProduct}
             loading={loading}
           />
-          
-          <div className="guze-page-footer">
-            <RowsPerPage />
-            <Pagination currentPage={1} totalPages={1} onPageChange={() => {}} />
-          </div>
+
+          <TablePaginationFooter
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       </div>
   );

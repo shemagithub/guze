@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { FaUser, FaBox, FaMapMarkerAlt, FaHeart, FaCreditCard, FaLock, FaHistory, FaSignOutAlt, FaTrash, FaShieldAlt, FaMobileAlt, FaChevronDown, FaChevronUp, FaChevronLeft, FaChevronRight, FaStar, FaShoppingCart, FaCartPlus, FaCamera, FaEdit, FaSave, FaTimes, FaEye, FaEyeSlash, FaDesktop, FaMobile, FaTablet, FaGlobe, FaCheckCircle, FaTimesCircle, FaCalendarAlt, FaClock, FaClipboardList } from 'react-icons/fa';
 import Profile from "~assets/img/img-gitanu-png.png"
 import { useAuth } from '~contexts/AuthContext';
@@ -10,7 +10,13 @@ import { countries } from '~components/form/Paymentinformation.jsx';
 import { formatCurrencySync, formatFrw, getSelectedCurrency, currencies } from "~components/CurrencySelector";
 import LoadingScreen from '~components/LoadingScreen';
 import BlueSmokeLoader from '~components/BlueSmokeLoader';
-import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
+import OrderProgress from '~components/OrderProgress';
+import CustomOrderPayModal, {
+  formatCustomOrderAmount,
+  downloadCustomOrderReceipt,
+} from '~components/CustomOrderPayModal';
+import { isCustomOrderPaymentDue, getCustomOrderDisplayStatus } from '~utils/customOrderPayment';
+import { API_BASE_URL, IMAGE_BASE, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
 const ITEMS_PER_PAGE = 5;
 const WISHLIST_PER_PAGE = 6;
@@ -209,7 +215,17 @@ const ReturnSection = () => {
 const ProfilePage = () => {
   const { user, logout, updateUser } = useAuth();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('overview');
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.state?.activeTab) {
+      setActiveTab(location.state.activeTab);
+    }
+    if (location.state?.paidOrderId) {
+      setRecentlyPaidOrderId(location.state.paidOrderId);
+    }
+  }, [location.state?.activeTab, location.state?.paidOrderId]);
+  const [activeTab, setActiveTab] = useState(() => location.state?.activeTab || 'overview');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
@@ -291,6 +307,8 @@ const ProfilePage = () => {
   const [customOrders, setCustomOrders] = useState([]);
   const [isLoadingCustomOrders, setIsLoadingCustomOrders] = useState(false);
   const [customOrdersError, setCustomOrdersError] = useState('');
+  const [payModalOrder, setPayModalOrder] = useState(null);
+  const [recentlyPaidOrderId, setRecentlyPaidOrderId] = useState(null);
 
   // Fetch user data on component mount
   useEffect(() => {
@@ -303,6 +321,22 @@ const ProfilePage = () => {
     fetchLoginHistory();
     fetchLoginStats();
     fetchCustomOrders();
+  }, []);
+
+  useEffect(() => {
+    const openPayOrderId = location.state?.openPayOrderId;
+    if (!openPayOrderId || isLoadingCustomOrders) return;
+    const target = customOrders.find((o) => Number(o.id) === Number(openPayOrderId));
+    if (target && isCustomOrderPaymentDue(target)) {
+      setActiveTab('custom-orders');
+      setPayModalOrder(target);
+    }
+  }, [location.state?.openPayOrderId, customOrders, isLoadingCustomOrders]);
+
+  useEffect(() => {
+    const onPaid = () => fetchCustomOrders();
+    window.addEventListener('guze:custom-order-paid', onPaid);
+    return () => window.removeEventListener('guze:custom-order-paid', onPaid);
   }, []);
 
   useEffect(() => {
@@ -639,12 +673,35 @@ const ProfilePage = () => {
     }
   };
 
+  const unpaidCustomOrders = customOrders.filter(isCustomOrderPaymentDue);
+
+  const handleCustomOrderPaid = (updatedOrder) => {
+    const normalized = {
+      ...updatedOrder,
+      payment_status: 'paid',
+      status:
+        updatedOrder.status === 'awaiting_payment' || !updatedOrder.status
+          ? 'in_progress'
+          : updatedOrder.status,
+    };
+    setCustomOrders((prev) =>
+      prev.map((o) => (o.id === normalized.id ? { ...o, ...normalized } : o))
+    );
+    setActiveTab('custom-orders');
+    setRecentlyPaidOrderId(normalized.id);
+    fetchCustomOrders();
+    window.dispatchEvent(new CustomEvent('guze:custom-order-paid', { detail: normalized }));
+    toast.success('Payment successful! Receipt sent to your email. Design is now in progress.');
+  };
+
   const getCustomOrderStatusBadgeColor = (status) => {
     switch (status) {
       case 'pending':
         return 'bg-yellow-100 text-yellow-800';
       case 'reviewing':
         return 'bg-blue-100 text-blue-800';
+      case 'awaiting_payment':
+        return 'bg-orange-100 text-orange-800';
       case 'in_progress':
         return 'bg-purple-100 text-purple-800';
       case 'completed':
@@ -1061,6 +1118,11 @@ const ProfilePage = () => {
                 >
                   <FaClipboardList className="mr-2" />
                   Custom Orders
+                  {unpaidCustomOrders.length > 0 && (
+                    <span className="ml-2 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-[#FFA500] text-white text-xs font-bold">
+                      {unpaidCustomOrders.length}
+                    </span>
+                  )}
                 </button>
                 <button
                   onClick={() => setActiveTab('addresses')}
@@ -1117,6 +1179,42 @@ const ProfilePage = () => {
             <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white to-transparent pointer-events-none md:hidden"></div>
           </div>
         </div>
+
+        {unpaidCustomOrders.length > 0 && (
+          <div className="mb-4 rounded-xl border border-orange-300 bg-gradient-to-r from-[#FEF7DD] to-orange-50 p-4 sm:p-5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <p className="font-semibold text-[#333B8A]">
+                  {unpaidCustomOrders.length === 1
+                    ? 'Your custom order quote is ready to pay'
+                    : `${unpaidCustomOrders.length} custom order quotes awaiting payment`}
+                </p>
+                <p className="text-sm text-gray-600 mt-1">
+                  Pay now to start your design. Mobile Money and Card accepted.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('custom-orders');
+                    setPayModalOrder(unpaidCustomOrders[0]);
+                  }}
+                  className="px-5 py-2.5 rounded-full bg-[#FFA500] text-white text-sm font-semibold hover:bg-[#e69500]"
+                >
+                  Pay {formatCustomOrderAmount(unpaidCustomOrders[0])}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('custom-orders')}
+                  className="px-5 py-2.5 rounded-full border border-[#333B8A] text-[#333B8A] text-sm font-medium hover:bg-[#333B8A]/5"
+                >
+                  View custom orders
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Content Sections */}
         <div className="bg-white rounded-lg shadow-sm p-6">
@@ -1186,6 +1284,14 @@ const ProfilePage = () => {
                                 </span>
                               </div>
                               <PriceDisplay price={(order.total || 0).toLocaleString()} />
+                            </div>
+                            <div className="mt-3" onClick={(e) => e.stopPropagation()}>
+                              <OrderProgress
+                                type="store"
+                                paymentStatus={order.status}
+                                orderStatus={order.orderStatus}
+                                compact
+                              />
                             </div>
                           </div>
                         ))}
@@ -1719,6 +1825,13 @@ const ProfilePage = () => {
                         </div>
                       </div>
 
+                      <OrderProgress
+                        type="store"
+                        paymentStatus={order.status}
+                        orderStatus={order.orderStatus}
+                        className="mb-4"
+                      />
+
                       {/* Order Items */}
                       <div className="mb-4">
                         <h4 className="text-sm font-medium text-gray-700 mb-2">Items ({order.items?.length || 0})</h4>
@@ -1826,6 +1939,17 @@ const ProfilePage = () => {
                 </button>
               </div>
 
+              {recentlyPaidOrderId && (
+                <div className="mb-4 rounded-xl border border-green-300 bg-green-50 p-4 sm:p-5">
+                  <p className="font-semibold text-green-800">
+                    Payment successful for custom order #{recentlyPaidOrderId}
+                  </p>
+                  <p className="text-sm text-green-700 mt-1">
+                    PDF receipt sent to your email. Status moved to <strong>In Progress</strong> — our design team is working on your order.
+                  </p>
+                </div>
+              )}
+
               {customOrdersError && (
                 <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
                   {customOrdersError}
@@ -1856,7 +1980,13 @@ const ProfilePage = () => {
                               Order
                             </th>
                             <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                              Progress
+                            </th>
+                            <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
                               Status
+                            </th>
+                            <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                              Quote / Payment
                             </th>
                             <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
                               Email
@@ -1896,17 +2026,79 @@ const ProfilePage = () => {
                                       {order.idea}
                                     </div>
                                   )}
+                                  <div className="text-xs text-[#333B8A] mt-1 font-medium">
+                                    {order.shoe_option === 'own'
+                                      ? 'Own shoes'
+                                      : 'GUZE shoes'}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 min-w-[180px]">
+                                  <OrderProgress
+                                    type="custom"
+                                    status={getCustomOrderDisplayStatus(order)}
+                                    paymentStatus={order.payment_status}
+                                    compact
+                                  />
                                 </td>
                                 <td className="px-4 py-3">
                                   <span
                                     className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold ${getCustomOrderStatusBadgeColor(
-                                      order.status
+                                      getCustomOrderDisplayStatus(order)
                                     )}`}
                                   >
-                                    {String(order.status || '')
-                                      .replace('_', ' ')
+                                    {String(getCustomOrderDisplayStatus(order) || '')
+                                      .replace(/_/g, ' ')
                                       .toUpperCase()}
                                   </span>
+                                </td>
+                                <td className="px-4 py-3">
+                                  {Number(order.quoted_price) > 0 ? (
+                                    <div className="space-y-1">
+                                      <p className="font-semibold text-[#333B8A]">{formatCustomOrderAmount(order)}</p>
+                                      {order.payment_status === 'paid' ? (
+                                        <div className="flex flex-col gap-1">
+                                          <span className="text-xs text-green-700 font-semibold">Payment successful</span>
+                                          <span className="text-xs text-green-600">Receipt emailed (PDF attached)</span>
+                                          {order.paid_at && (
+                                            <span className="text-xs text-gray-500">
+                                              {new Date(order.paid_at).toLocaleDateString()}
+                                            </span>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={async () => {
+                                              try {
+                                                await downloadCustomOrderReceipt(order.id);
+                                                toast.success('Receipt downloaded');
+                                              } catch (e) {
+                                                toast.error(e.message);
+                                              }
+                                            }}
+                                            className="text-xs font-semibold text-[#333B8A] underline text-left"
+                                          >
+                                            Download receipt (PDF)
+                                          </button>
+                                        </div>
+                                      ) : isCustomOrderPaymentDue(order) ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => setPayModalOrder(order)}
+                                          className="text-xs font-semibold text-white bg-[#FFA500] px-3 py-1 rounded-full hover:bg-[#e69500]"
+                                        >
+                                          Pay now
+                                        </button>
+                                      ) : (
+                                        <span className="text-xs text-gray-500">Awaiting quote</span>
+                                      )}
+                                      {order.estimated_completion_date && (
+                                        <p className="text-xs text-gray-500">
+                                          Est. {new Date(order.estimated_completion_date).toLocaleDateString()}
+                                        </p>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-gray-500">Not quoted yet</span>
+                                  )}
                                 </td>
                                 <td className="px-4 py-3 text-gray-800">
                                   {order.email}
@@ -1962,14 +2154,69 @@ const ProfilePage = () => {
                             </div>
                             <span
                               className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold ${getCustomOrderStatusBadgeColor(
-                                order.status
+                                getCustomOrderDisplayStatus(order)
                               )}`}
                             >
-                              {String(order.status || '')
-                                .replace('_', ' ')
+                              {String(getCustomOrderDisplayStatus(order) || '')
+                                .replace(/_/g, ' ')
                                 .toUpperCase()}
                             </span>
                           </div>
+                          <OrderProgress
+                            type="custom"
+                            status={getCustomOrderDisplayStatus(order)}
+                            paymentStatus={order.payment_status}
+                            className="mt-3"
+                          />
+                          {Number(order.quoted_price) > 0 && (
+                            <div className="mt-3 rounded-lg bg-[#FEF7DD] border border-[#FFA500]/30 p-3">
+                              <p className="text-sm font-semibold text-[#333B8A]">
+                                Amount: {formatCustomOrderAmount(order)}
+                              </p>
+                              {order.payment_status === 'paid' ? (
+                                <div className="space-y-2">
+                                  <p className="text-xs text-green-700 font-semibold">Payment successful</p>
+                                  <p className="text-xs text-green-600">PDF receipt sent to your email</p>
+                                  {order.paid_at && (
+                                    <p className="text-xs text-gray-500">
+                                      Paid on {new Date(order.paid_at).toLocaleString()}
+                                    </p>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        await downloadCustomOrderReceipt(order.id);
+                                        toast.success('Receipt downloaded');
+                                      } catch (e) {
+                                        toast.error(e.message);
+                                      }
+                                    }}
+                                    className="w-full py-2 rounded-full border border-[#333B8A] text-[#333B8A] text-sm font-semibold"
+                                  >
+                                    Download receipt (PDF)
+                                  </button>
+                                </div>
+                              ) : isCustomOrderPaymentDue(order) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPayModalOrder(order)}
+                                  className="mt-2 w-full py-2 rounded-full bg-[#FFA500] text-white text-sm font-semibold"
+                                >
+                                  Pay now
+                                </button>
+                              ) : null}
+                              {order.estimated_completion_date && (
+                                <p className="text-xs text-gray-600 mt-2">
+                                  Estimated completion:{' '}
+                                  {new Date(order.estimated_completion_date).toLocaleDateString()}
+                                </p>
+                              )}
+                              {order.quote_message && (
+                                <p className="text-xs text-gray-600 mt-2 whitespace-pre-wrap">{order.quote_message}</p>
+                              )}
+                            </div>
+                          )}
                           {order.idea && (
                             <p className="mt-2 text-xs text-gray-600 line-clamp-3">
                               {order.idea}
@@ -1979,6 +2226,10 @@ const ProfilePage = () => {
                             <span>{order.email}</span>
                             <span>•</span>
                             <span>{order.phone}</span>
+                            <span>•</span>
+                            <span>
+                              {order.shoe_option === 'own' ? 'Own shoes' : 'GUZE shoes'}
+                            </span>
                             <span>•</span>
                             <span>
                               {images.length} image{images.length !== 1 ? 's' : ''}
@@ -2409,6 +2660,15 @@ const ProfilePage = () => {
           </div>
         </div>
       )}
+
+      <CustomOrderPayModal
+        isOpen={Boolean(payModalOrder)}
+        onClose={() => setPayModalOrder(null)}
+        orderId={payModalOrder?.id}
+        initialOrder={payModalOrder}
+        onPaid={handleCustomOrderPaid}
+        title={payModalOrder ? `Pay custom order #${payModalOrder.id}` : 'Pay custom order quote'}
+      />
     </div>
   );
 };

@@ -1,12 +1,16 @@
 import { HiOutlineClipboardDocument, HiOutlineTrash, HiOutlineEye, HiOutlinePencil, HiArrowPath } from "react-icons/hi2";
 import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX } from "react-icons/hi";
-import { GuzeFilterPanel, GuzeSearchField, PanelSelect } from "../components";
+import { GuzeFilterPanel, GuzeSearchField, PanelSelect, TablePaginationFooter, ConfirmDialog } from "../components";
 import { useState, useEffect } from "react";
+import { useClientPagination } from "../hooks/useClientPagination";
 import { 
   getCustomOrders, 
   getCustomOrderById,
   updateCustomOrderStatus,
   deleteCustomOrder,
+  quoteCustomOrder,
+  markCustomOrderPaid,
+  syncCustomOrderPayment,
   CustomOrder,
   CustomOrderImage
 } from "../api/customOrders";
@@ -24,10 +28,20 @@ const CustomOrders = () => {
   const [selectedOrder, setSelectedOrder] = useState<CustomOrder | null>(null);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [quotePrice, setQuotePrice] = useState('');
+  const [quoteCurrency, setQuoteCurrency] = useState('RWF');
+  const [quoteEta, setQuoteEta] = useState('');
+  const [quoteMessage, setQuoteMessage] = useState('');
+  const [quoteSubmitting, setQuoteSubmitting] = useState(false);
   const [editingStatus, setEditingStatus] = useState('');
   const [showImageModal, setShowImageModal] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [selectedImages, setSelectedImages] = useState<CustomOrderImage[]>([]);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; name: string } | null>(null);
+  const [markPaidConfirm, setMarkPaidConfirm] = useState<{ id: number; name: string } | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [markPaidLoading, setMarkPaidLoading] = useState(false);
 
   useEffect(() => {
     fetchOrders();
@@ -58,6 +72,16 @@ const CustomOrders = () => {
     setFilteredOrders(filtered);
   }, [orders, searchQuery, statusFilter]);
 
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    totalPages,
+    totalItems,
+    paginatedItems,
+  } = useClientPagination(filteredOrders);
+
   const fetchOrders = async () => {
     try {
       setLoading(true);
@@ -72,18 +96,54 @@ const CustomOrders = () => {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this custom order? This action cannot be undone.')) return;
+  const handleDeleteRequest = (order: CustomOrder) => {
+    setDeleteConfirm({ id: order.id, name: order.names });
+  };
 
+  const handleDeleteConfirm = async () => {
+    if (!deleteConfirm) return;
+    setDeleteLoading(true);
     try {
-      await deleteCustomOrder(id);
+      await deleteCustomOrder(deleteConfirm.id);
       setSuccess('Custom order deleted successfully!');
+      if (selectedOrder?.id === deleteConfirm.id) {
+        setShowViewModal(false);
+        setSelectedOrder(null);
+      }
+      setDeleteConfirm(null);
       fetchOrders();
       setTimeout(() => setSuccess(''), 3000);
     } catch (err: any) {
       setError(err.message || 'Error deleting custom order');
       setTimeout(() => setError(''), 3000);
       console.error('Error deleting custom order:', err);
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  const handleMarkPaidRequest = (order: CustomOrder) => {
+    setMarkPaidConfirm({ id: order.id, name: order.names });
+  };
+
+  const handleMarkPaidConfirm = async () => {
+    if (!markPaidConfirm) return;
+    setMarkPaidLoading(true);
+    try {
+      await markCustomOrderPaid(markPaidConfirm.id);
+      setSuccess('Order marked as paid.');
+      fetchOrders();
+      if (selectedOrder?.id === markPaidConfirm.id) {
+        const updated = await getCustomOrderById(markPaidConfirm.id);
+        setSelectedOrder(updated);
+      }
+      setMarkPaidConfirm(null);
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err: any) {
+      setError(err.message || 'Failed to mark as paid');
+      setTimeout(() => setError(''), 3000);
+    } finally {
+      setMarkPaidLoading(false);
     }
   };
 
@@ -102,6 +162,68 @@ const CustomOrders = () => {
     setSelectedOrder(order);
     setEditingStatus(order.status);
     setShowEditModal(true);
+  };
+
+  const handleOpenQuote = (order: CustomOrder) => {
+    setSelectedOrder(order);
+    setQuotePrice(order.quoted_price ? String(order.quoted_price) : '');
+    setQuoteCurrency(order.currency || 'RWF');
+    setQuoteEta(order.estimated_completion_date ? order.estimated_completion_date.slice(0, 10) : '');
+    setQuoteMessage(order.quote_message || '');
+    setShowQuoteModal(true);
+  };
+
+  const handleQuoteSubmit = async () => {
+    if (!selectedOrder) return;
+    const price = Number(quotePrice);
+    if (!Number.isFinite(price) || price <= 0) {
+      setError('Enter a valid quote amount');
+      setTimeout(() => setError(''), 3000);
+      return;
+    }
+
+    try {
+      setQuoteSubmitting(true);
+      await quoteCustomOrder(selectedOrder.id, {
+        quoted_price: price,
+        currency: quoteCurrency,
+        estimated_completion_date: quoteEta || undefined,
+        quote_message: quoteMessage.trim() || undefined,
+      });
+      setSuccess('Quote sent to customer. They can pay from their profile.');
+      setShowQuoteModal(false);
+      setSelectedOrder(null);
+      fetchOrders();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err: any) {
+      setError(err.message || 'Failed to send quote');
+      setTimeout(() => setError(''), 3000);
+    } finally {
+      setQuoteSubmitting(false);
+    }
+  };
+
+  const handleMarkPaid = (order: CustomOrder) => {
+    handleMarkPaidRequest(order);
+  };
+
+  const handleSyncPayment = async (id: number) => {
+    try {
+      const updated = await syncCustomOrderPayment(id);
+      setSuccess(
+        updated.payment_status === 'paid'
+          ? 'Payment synced — order is marked PAID.'
+          : 'Payment checked with XentriPay. Status not paid yet.'
+      );
+      fetchOrders();
+      if (selectedOrder?.id === id) {
+        setSelectedOrder(updated);
+      }
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (err: any) {
+      setError(err.message || 'Failed to sync payment');
+      setTimeout(() => setError(''), 4000);
+    }
   };
 
   const handleStatusUpdate = async () => {
@@ -153,6 +275,8 @@ const CustomOrders = () => {
         return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200';
       case 'reviewing':
         return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200';
+      case 'awaiting_payment':
+        return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200';
       case 'in_progress':
         return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200';
       case 'completed':
@@ -162,6 +286,39 @@ const CustomOrders = () => {
       default:
         return 'bg-secondary text-gray-800 dark:bg-gray-700 dark:text-gray-200';
     }
+  };
+
+  const formatOrderMoney = (order: CustomOrder) => {
+    const amount = Number(order.quoted_price);
+    if (!Number.isFinite(amount) || amount <= 0) return '—';
+    const currency = order.currency || 'RWF';
+    if (currency === 'RWF') return `${Math.round(amount).toLocaleString()} RWF`;
+    return `${amount.toLocaleString()} ${currency}`;
+  };
+
+  const getPaymentBadge = (order: CustomOrder) => {
+    if (order.payment_status === 'paid') {
+      return (
+        <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+          PAID{order.paid_at ? ` · ${new Date(order.paid_at).toLocaleDateString()}` : ''}
+        </span>
+      );
+    }
+    if (order.payment_status === 'awaiting_payment') {
+      return (
+        <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
+          AWAITING PAYMENT
+        </span>
+      );
+    }
+    if (order.payment_status === 'failed') {
+      return (
+        <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
+          FAILED
+        </span>
+      );
+    }
+    return <span className="text-xs text-gray-500">Not quoted</span>;
   };
 
   const parseImages = (images: CustomOrderImage[] | string): CustomOrderImage[] => {
@@ -272,6 +429,7 @@ const CustomOrders = () => {
                   options={[
                     { value: 'pending', label: 'Pending' },
                     { value: 'reviewing', label: 'Reviewing' },
+                    { value: 'awaiting_payment', label: 'Awaiting Payment' },
                     { value: 'in_progress', label: 'In Progress' },
                     { value: 'completed', label: 'Completed' },
                     { value: 'cancelled', label: 'Cancelled' },
@@ -334,6 +492,12 @@ const CustomOrders = () => {
                       Status
                     </th>
                     <th className="px-4 lg:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                      Quote
+                    </th>
+                    <th className="px-4 lg:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                      Payment
+                    </th>
+                    <th className="px-4 lg:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                       Images
                     </th>
                     <th className="px-4 lg:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
@@ -345,7 +509,7 @@ const CustomOrders = () => {
                   </tr>
                 </thead>
                 <tbody className="bg-white dark:bg-primary-dark divide-y divide-gray-200 dark:divide-gray-600">
-                  {filteredOrders.map((order) => {
+                  {paginatedItems.map((order) => {
                     const images = parseImages(order.images);
                     return (
                       <tr key={order.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
@@ -388,10 +552,24 @@ const CustomOrders = () => {
                           >
                             <option value="pending">PENDING</option>
                             <option value="reviewing">REVIEWING</option>
+                            <option value="awaiting_payment">AWAITING PAYMENT</option>
                             <option value="in_progress">IN PROGRESS</option>
                             <option value="completed">COMPLETED</option>
                             <option value="cancelled">CANCELLED</option>
                           </select>
+                        </td>
+                        <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-medium text-primary dark:text-secondary">
+                            {formatOrderMoney(order)}
+                          </div>
+                          {order.estimated_completion_date && (
+                            <div className="text-xs text-gray-500">
+                              ETA {new Date(order.estimated_completion_date).toLocaleDateString()}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
+                          {getPaymentBadge(order)}
                         </td>
                         <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-primary dark:text-secondary">
@@ -405,6 +583,13 @@ const CustomOrders = () => {
                         </td>
                         <td className="px-4 lg:px-6 py-4 whitespace-nowrap text-sm font-medium">
                           <div className="flex items-center gap-2 lg:gap-3">
+                            <button
+                              onClick={() => handleOpenQuote(order)}
+                              className="text-orange-600 hover:text-orange-900 dark:text-orange-400 dark:hover:text-orange-300"
+                              title="Send quote"
+                            >
+                              <span className="text-xs font-bold px-1">RWF</span>
+                            </button>
                             <button
                               onClick={() => handleView(order.id)}
                               className="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
@@ -420,7 +605,7 @@ const CustomOrders = () => {
                               <HiOutlinePencil className="text-lg" />
                             </button>
                             <button
-                              onClick={() => handleDelete(order.id)}
+                              onClick={() => handleDeleteRequest(order)}
                               className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
                               title="Delete Order"
                             >
@@ -438,7 +623,7 @@ const CustomOrders = () => {
             {/* Mobile/Tablet Card View */}
             <div className="md:hidden">
               <div className="divide-y divide-gray-200 dark:divide-gray-600">
-                {filteredOrders.map((order) => {
+                {paginatedItems.map((order) => {
                   const images = parseImages(order.images);
                   return (
                     <div key={order.id} className="p-4 hover:bg-gray-50 dark:hover:bg-gray-700">
@@ -466,6 +651,7 @@ const CustomOrders = () => {
                             >
                               <option value="pending">PENDING</option>
                               <option value="reviewing">REVIEWING</option>
+                              <option value="awaiting_payment">AWAITING PAYMENT</option>
                               <option value="in_progress">IN PROGRESS</option>
                               <option value="completed">COMPLETED</option>
                               <option value="cancelled">CANCELLED</option>
@@ -478,6 +664,13 @@ const CustomOrders = () => {
                           <p className="text-sm text-gray-600 dark:text-gray-400">{order.phone}</p>
                         </div>
                         <div className="flex items-center gap-2 ml-2">
+                          <button
+                            onClick={() => handleOpenQuote(order)}
+                            className="text-orange-600 hover:text-orange-900 dark:text-orange-400 p-1 text-xs font-bold"
+                            title="Send quote"
+                          >
+                            RWF
+                          </button>
                           <button
                             onClick={() => handleView(order.id)}
                             className="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 p-1"
@@ -493,7 +686,7 @@ const CustomOrders = () => {
                             <HiOutlinePencil className="text-lg" />
                           </button>
                           <button
-                            onClick={() => handleDelete(order.id)}
+                            onClick={() => handleDeleteRequest(order)}
                             className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 p-1"
                             title="Delete Order"
                           >
@@ -510,6 +703,16 @@ const CustomOrders = () => {
                 })}
               </div>
             </div>
+
+            <TablePaginationFooter
+              currentPage={page}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              className="border-t border-gray-200 px-4 dark:border-gray-600"
+            />
           </div>
         )}
       </div>
@@ -551,10 +754,56 @@ const CustomOrders = () => {
                       Status
                     </label>
                     <span className={`inline-block px-3 py-1 text-sm font-semibold rounded-full ${getStatusBadgeColor(selectedOrder.status)}`}>
-                      {selectedOrder.status.replace('_', ' ').toUpperCase()}
+                      {selectedOrder.status.replace(/_/g, ' ').toUpperCase()}
                     </span>
                   </div>
                 </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-primary dark:text-secondary mb-1">
+                      Quote amount
+                    </label>
+                    <p className="text-primary dark:text-secondary">
+                      {selectedOrder.quoted_price
+                        ? `${Number(selectedOrder.quoted_price).toLocaleString()} ${selectedOrder.currency || 'RWF'}`
+                        : 'Not set'}
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-primary dark:text-secondary mb-1">
+                      Payment
+                    </label>
+                    <p className="text-primary dark:text-secondary capitalize">
+                      {(selectedOrder.payment_status || 'none').replace(/_/g, ' ')}
+                    </p>
+                    {selectedOrder.paid_at && (
+                      <p className="text-sm text-green-700 mt-1">
+                        Paid on {new Date(selectedOrder.paid_at).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {selectedOrder.estimated_completion_date && (
+                  <div>
+                    <label className="block text-sm font-medium text-primary dark:text-secondary mb-1">
+                      Estimated completion
+                    </label>
+                    <p className="text-primary dark:text-secondary">
+                      {new Date(selectedOrder.estimated_completion_date).toLocaleDateString()}
+                    </p>
+                  </div>
+                )}
+
+                {selectedOrder.quote_message && (
+                  <div>
+                    <label className="block text-sm font-medium text-primary dark:text-secondary mb-1">
+                      Message to customer
+                    </label>
+                    <p className="text-primary dark:text-secondary whitespace-pre-wrap">{selectedOrder.quote_message}</p>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-sm font-medium text-primary dark:text-secondary mb-1">
@@ -583,6 +832,52 @@ const CustomOrders = () => {
                     </p>
                   </div>
                 </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-primary dark:text-secondary mb-1">
+                    Shoes
+                  </label>
+                  <p className="text-primary dark:text-secondary">
+                    {selectedOrder.shoe_option === 'own'
+                      ? 'Customer’s own shoes (photo provided)'
+                      : 'GUZE company shoes (we provide the pair)'}
+                  </p>
+                </div>
+
+                {selectedOrder.shoe_option === 'own' && selectedOrder.shoe_image_filename && (
+                  <div>
+                    <label className="block text-sm font-medium text-primary dark:text-secondary mb-2">
+                      Customer shoe photo
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleImageClick(
+                          [
+                            {
+                              id: -1,
+                              filename: selectedOrder.shoe_image_filename!,
+                              original_filename:
+                                selectedOrder.shoe_image_original_filename ||
+                                selectedOrder.shoe_image_filename!,
+                            },
+                          ],
+                          0
+                        )
+                      }
+                      className="block max-w-xs"
+                    >
+                      <img
+                        src={`https://backend.guzekustomz.com/customOrderImage/${selectedOrder.shoe_image_filename}`}
+                        alt="Customer shoes"
+                        className="w-full h-40 object-cover rounded-lg border border-primary/30 dark:border-secondary/30 hover:opacity-90"
+                      />
+                      <p className="text-xs text-primary/70 dark:text-secondary/80 mt-1 truncate">
+                        {selectedOrder.shoe_image_original_filename || 'Shoe photo'}
+                      </p>
+                    </button>
+                  </div>
+                )}
 
                 {selectedOrder.idea && (
                   <div>
@@ -654,7 +949,7 @@ const CustomOrders = () => {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 mt-6">
+              <div className="flex flex-wrap justify-end gap-3 mt-6">
                 <button
                   onClick={() => {
                     setShowViewModal(false);
@@ -664,6 +959,33 @@ const CustomOrders = () => {
                 >
                   Close
                 </button>
+                {selectedOrder.payment_status !== 'paid' && selectedOrder.quoted_price && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleSyncPayment(selectedOrder.id)}
+                      className="px-4 py-2 bg-[#333B8A] hover:bg-[#2a3070] text-white rounded-lg transition-colors"
+                    >
+                      Sync payment from XentriPay
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectedOrder && handleMarkPaid(selectedOrder)}
+                      className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
+                    >
+                      Mark as paid (manual)
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={() => {
+                    setShowViewModal(false);
+                    handleOpenQuote(selectedOrder);
+                  }}
+                  className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg transition-colors"
+                >
+                  {selectedOrder.quoted_price ? 'Update quote' : 'Send quote'}
+                </button>
                 <button
                   onClick={() => {
                     setShowViewModal(false);
@@ -672,6 +994,89 @@ const CustomOrders = () => {
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
                 >
                   Edit Status
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quote Modal */}
+      {showQuoteModal && selectedOrder && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-primary-dark rounded-xl max-w-md w-full">
+            <div className="p-6">
+              <h3 className="text-2xl font-bold text-primary dark:text-secondary mb-2">
+                Send quote — Order #{selectedOrder.id}
+              </h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+                Customer: {selectedOrder.names} ({selectedOrder.email})
+              </p>
+
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="col-span-2">
+                    <label className="block text-sm font-medium mb-1">Amount *</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={quotePrice}
+                      onChange={(e) => setQuotePrice(e.target.value)}
+                      className="w-full px-3 py-2 border rounded-lg dark:bg-primary-dark"
+                      placeholder="150000"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Currency</label>
+                    <select
+                      value={quoteCurrency}
+                      onChange={(e) => setQuoteCurrency(e.target.value)}
+                      className="w-full px-3 py-2 border rounded-lg dark:bg-primary-dark"
+                    >
+                      <option value="RWF">RWF</option>
+                      <option value="USD">USD</option>
+                      <option value="EUR">EUR</option>
+                      <option value="CAD">CAD</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Estimated completion date</label>
+                  <input
+                    type="date"
+                    value={quoteEta}
+                    onChange={(e) => setQuoteEta(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg dark:bg-primary-dark"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Message to customer (optional)</label>
+                  <textarea
+                    rows={3}
+                    value={quoteMessage}
+                    onChange={(e) => setQuoteMessage(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg dark:bg-primary-dark"
+                    placeholder="Details about timeline, materials, or next steps..."
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 mt-6">
+                <button
+                  onClick={() => {
+                    setShowQuoteModal(false);
+                    setSelectedOrder(null);
+                  }}
+                  className="px-4 py-2 text-gray-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleQuoteSubmit}
+                  disabled={quoteSubmitting}
+                  className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg disabled:opacity-50"
+                >
+                  {quoteSubmitting ? 'Sending…' : 'Send quote to customer'}
                 </button>
               </div>
             </div>
@@ -724,6 +1129,7 @@ const CustomOrders = () => {
                   >
                     <option value="pending">Pending</option>
                     <option value="reviewing">Reviewing</option>
+                    <option value="awaiting_payment">Awaiting Payment</option>
                     <option value="in_progress">In Progress</option>
                     <option value="completed">Completed</option>
                     <option value="cancelled">Cancelled</option>
@@ -846,6 +1252,52 @@ const CustomOrders = () => {
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteConfirm)}
+        title="Delete custom order"
+        message={
+          deleteConfirm ? (
+            <>
+              Are you sure you want to delete custom order{" "}
+              <span className="font-semibold text-primary dark:text-secondary">
+                #{deleteConfirm.id}
+              </span>{" "}
+              for <span className="font-semibold text-primary dark:text-secondary">{deleteConfirm.name}</span>?
+            </>
+          ) : null
+        }
+        warning="This action cannot be undone. All reference images and shoe photos will be permanently removed."
+        confirmLabel="Delete order"
+        cancelLabel="Cancel"
+        variant="danger"
+        loading={deleteLoading}
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => !deleteLoading && setDeleteConfirm(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(markPaidConfirm)}
+        title="Mark order as paid"
+        message={
+          markPaidConfirm ? (
+            <>
+              Mark custom order{" "}
+              <span className="font-semibold text-primary dark:text-secondary">
+                #{markPaidConfirm.id}
+              </span>{" "}
+              ({markPaidConfirm.name}) as paid?
+            </>
+          ) : null
+        }
+        warning="Production will move to In Progress. The customer will receive a receipt email."
+        confirmLabel="Mark as paid"
+        cancelLabel="Cancel"
+        variant="primary"
+        loading={markPaidLoading}
+        onConfirm={handleMarkPaidConfirm}
+        onCancel={() => !markPaidLoading && setMarkPaidConfirm(null)}
+      />
     </div>
   );
 };

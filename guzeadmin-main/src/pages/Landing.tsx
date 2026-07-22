@@ -1,4 +1,4 @@
-﻿import { Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
   HiOutlineCalendar,
@@ -18,6 +18,7 @@ import { getAllOrders } from "../api/adminOrders";
 import { listUsersWithLastLogin } from "../api/adminUsers";
 import type { AdminOrder } from "../api/adminOrders";
 import { formatFrw } from "../utils/currency";
+import { API_BASE_URL } from "../config/api";
 
 type Summary = {
   totalRevenue: number;
@@ -64,7 +65,7 @@ const Dashboard = () => {
       try {
         setLoading(true);
         setError(null);
-        const res = await fetch("https://backend.guzekustomz.com/api/dashboard/summary");
+        const res = await fetch(`${API_BASE_URL}/dashboard/summary`);
         if (!res.ok) throw new Error("Failed to load dashboard summary");
         const json = await res.json();
         const data = json?.data;
@@ -94,7 +95,7 @@ const Dashboard = () => {
   useEffect(() => {
     const token = localStorage.getItem("token") || sessionStorage.getItem("token");
     if (!token) return;
-    fetch("https://backend.guzekustomz.com/api/login-history/stats", {
+    fetch(`${API_BASE_URL}/login-history/stats`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => (res.ok ? res.json() : null))

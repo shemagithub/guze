@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { FaArrowLeft } from 'react-icons/fa';
 import { useState, useEffect } from 'react';
+import Seo from '~components/SEO/Seo';
 
 // Import your images
 import BookImage from "~assets/img/GuzeQuill.png";
@@ -232,6 +233,16 @@ const ServicesPage = () => {
   };
 
   return (
+    <>
+    <Seo
+      title="Services"
+      description="GUZE services — custom Kustomz footwear, GuzeQuill books, art supplies, painting sessions, and creative experiences in Kigali, Rwanda."
+      path="/services"
+      breadcrumbs={[
+        { name: 'Home', path: '/' },
+        { name: 'Services' },
+      ]}
+    />
     <div className="bg-[#FEF7DD] min-h-screen pt-20 sm:pt-24 md:pt-28 pb-6 sm:pb-8 md:pb-12 px-3 sm:px-4 md:px-6 lg:px-8">
       {/* Title */}
       <div className="max-w-[1440px] mx-auto mb-6 sm:mb-8 md:mb-12">
@@ -268,6 +279,7 @@ const ServicesPage = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 

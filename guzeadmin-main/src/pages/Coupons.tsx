@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { HiPencil, HiTrash, HiRefresh } from 'react-icons/hi';
-import { GuzeAddButton, GuzeFilterPanel, GuzeSearchField, PanelSelect } from '../components';
+import { GuzeAddButton, GuzeFilterPanel, GuzeSearchField, PanelSelect, TablePaginationFooter } from '../components';
 import { HiOutlineTicket } from 'react-icons/hi2';
 import { formatFrw } from '../utils/currency';
+import { useClientPagination } from '../hooks/useClientPagination';
 
 interface Coupon {
   id: number;
@@ -101,6 +102,16 @@ const Coupons = () => {
 
   // No need for client-side filtering since backend handles it
   const filteredCoupons = coupons;
+
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    totalPages,
+    totalItems,
+    paginatedItems,
+  } = useClientPagination(filteredCoupons);
 
   const handleCreateCoupon = () => {
     setEditingCoupon(null);
@@ -451,7 +462,7 @@ const Coupons = () => {
                   </td>
                 </tr>
               ) : (
-                filteredCoupons.map((coupon) => (
+                paginatedItems.map((coupon) => (
                 <tr key={coupon.id} className="hover:bg-gray-50">
                   <td className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 whitespace-nowrap">
                     <div>
@@ -523,6 +534,16 @@ const Coupons = () => {
           </table>
           </div>
         </div>
+
+        <TablePaginationFooter
+          currentPage={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          className="border-t border-gray-200 px-4 py-3"
+        />
       </div>
 
       {/* Create/Edit Modal */}

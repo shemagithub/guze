@@ -2,8 +2,10 @@ import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FaSearch, FaTimes } from "react-icons/fa";
 import BlueSmokeLoader from "~components/BlueSmokeLoader";
+import SearchResultPrice from "~components/SearchResultPrice";
+import { formatSearchResults } from "~utils/formatSearchResults";
 
-import { API_BASE_URL, IMAGE_BASE } from '~config/api';
+import { API_BASE_URL } from '~config/api';
 
 const Search = () => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -46,30 +48,7 @@ const Search = () => {
       const products = productsResponse.ok ? await productsResponse.json() : [];
       const galleryItems = galleryResponse.ok ? await galleryResponse.json() : [];
 
-      // Format results
-      const formattedResults = {
-        products: products.map(item => ({
-          id: item.id,
-          type: 'product',
-          title: item.title || 'Product',
-          description: item.description || item.details || '',
-          price: item.price,
-          image: item.frontimage ? `${IMAGE_BASE}${item.frontimage}` : null,
-          category: 'Store'
-        })),
-        gallery: galleryItems.map(item => ({
-          id: item.id,
-          type: 'gallery',
-          title: item.title || 'Artwork',
-          description: item.description || item.medium_description || '',
-          price: item.price,
-          image: item.frontimage ? `${IMAGE_BASE}${item.frontimage}` : null,
-          artist: item.artist,
-          category: 'Art Gallery'
-        }))
-      };
-
-      setSearchResults(formattedResults);
+      setSearchResults(formatSearchResults(products, galleryItems));
       setShowDropdown(true);
     } catch (error) {
       console.error('Search error:', error);
@@ -146,9 +125,9 @@ const Search = () => {
           {isLoading ? (
             <BlueSmokeLoader size={24} text="" />
           ) : searchQuery ? (
-            <FaTimes className="h-4 w-4" />
+            <FaTimes className="h-4 w-4" aria-hidden="true" />
           ) : (
-            <FaSearch className="h-4 w-4" />
+            <FaSearch className="h-4 w-4" aria-hidden="true" />
           )}
         </button>
       </div>
@@ -229,10 +208,8 @@ const Search = () => {
                         <span className="text-xs bg-[#2c2c6c]/10 text-[#2c2c6c] px-2 py-1 rounded">
                           {result.category}
                         </span>
-                        {result.price && (
-                          <span className="text-sm font-medium text-green-600">
-                            ${result.price}
-                          </span>
+                        {result.price != null && result.price !== '' && (
+                          <SearchResultPrice price={result.price} />
                         )}
                       </div>
                     </div>

@@ -8,6 +8,7 @@ import { useAuth } from '~contexts/AuthContext';
 import { syncGuestDataToServer } from '~utils/guestStorage';
 import { getPostLoginNavigation } from '~utils/postLoginNavigation';
 import BlueSmokeLoader from '~components/BlueSmokeLoader';
+import Seo from '~components/SEO/Seo';
 
 const EyeIcon = ({ onClick, isOpen }) => (
   <button 
@@ -47,6 +48,7 @@ const LoginPage = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [validationErrors, setValidationErrors] = useState({});
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -164,6 +166,9 @@ const LoginPage = () => {
       if (!formData.confirmPassword) errors.confirmPassword = 'Please confirm your password';
       else if (formData.password !== formData.confirmPassword) {
         errors.confirmPassword = 'Passwords do not match';
+      }
+      if (!acceptedTerms) {
+        errors.acceptedTerms = 'You must accept the Terms and Conditions to create an account';
       }
     } else if (currentView === 'login') {
       if (!formData.email.trim()) errors.email = 'Email is required';
@@ -345,11 +350,15 @@ const LoginPage = () => {
   const clearMessages = () => {
     setError('');
     setSuccess('');
+    setAcceptedTerms(false);
+    setValidationErrors({});
   };
 
 
 
   return (
+    <>
+    <Seo title="Login" description="Sign in to your GUZE Kustomz account." path="/login" noindex />
     <div className="bg-[#fef8e7] min-h-screen flex flex-col items-center pt-8 px-6">
       {/* Back Button - Positioned left */}
       <div className="w-full max-w-2xl">
@@ -664,9 +673,46 @@ const LoginPage = () => {
                 <p className="text-red-500 text-sm mt-1">{validationErrors.confirmPassword}</p>
               )}
             </div>
+
+            <div className="rounded-xl border border-gray-200 bg-white/60 px-4 py-3">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => {
+                    setAcceptedTerms(e.target.checked);
+                    if (validationErrors.acceptedTerms) {
+                      setValidationErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.acceptedTerms;
+                        return next;
+                      });
+                    }
+                    setError('');
+                  }}
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-[#FFA500] focus:ring-[#FFA500]"
+                />
+                <span className="text-sm text-gray-700 leading-relaxed">
+                  I have read and agree to the{' '}
+                  <Link
+                    to="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-[#0000FF] hover:underline"
+                  >
+                    Terms and Conditions
+                  </Link>
+                  <span className="text-red-500"> *</span>
+                </span>
+              </label>
+              {validationErrors.acceptedTerms && (
+                <p className="text-red-500 text-sm mt-2">{validationErrors.acceptedTerms}</p>
+              )}
+            </div>
+
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || !acceptedTerms}
               className="w-full bg-[#FFA500] text-white py-4 rounded-xl font-semibold text-lg
                 hover:bg-[#FF8C00] transition-all disabled:opacity-50 disabled:cursor-not-allowed
                 transform hover:scale-[1.02] active:scale-[0.98]"
@@ -928,6 +974,7 @@ const LoginPage = () => {
         )}
       </div>
     </div>
+    </>
   );
 };
 

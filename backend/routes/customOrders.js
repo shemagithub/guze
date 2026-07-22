@@ -7,7 +7,10 @@ import {
   getCustomOrders,
   getCustomOrderById,
   updateCustomOrderStatus,
-  deleteCustomOrder
+  deleteCustomOrder,
+  quoteCustomOrder,
+  markCustomOrderPaidAdmin,
+  getCustomOrderReceipt,
 } from '../controllers/customOrders.js';
 
 const router = express.Router();
@@ -39,7 +42,7 @@ const upload = multer({
   },
   limits: {
     fileSize: 10 * 1024 * 1024, // 10MB limit per file
-    files: 10 // Maximum 10 images per order
+    files: 11 // Up to 10 reference images + 1 shoe photo
   }
 });
 
@@ -60,17 +63,32 @@ const handleMulterError = (err, req, res, next) => {
   next();
 };
 
-// Create new custom order (with multiple image uploads)
-router.post('/', upload.array('images', 10), handleMulterError, createCustomOrder);
+// Create new custom order (reference images + optional customer shoe photo)
+router.post(
+  '/',
+  upload.fields([
+    { name: 'images', maxCount: 10 },
+    { name: 'shoe_image', maxCount: 1 },
+  ]),
+  handleMulterError,
+  createCustomOrder
+);
 
 // Get all custom orders
 router.get('/', getCustomOrders);
 
 // Get custom order by ID
+router.get('/:id/receipt', getCustomOrderReceipt);
 router.get('/:id', getCustomOrderById);
 
 // Update custom order status (admin only)
 router.put('/:id/status', updateCustomOrderStatus);
+
+// Admin: set quote / price for customer payment
+router.put('/:id/quote', quoteCustomOrder);
+
+// Admin: mark as paid manually
+router.put('/:id/mark-paid', markCustomOrderPaidAdmin);
 
 // Delete custom order
 router.delete('/:id', deleteCustomOrder);

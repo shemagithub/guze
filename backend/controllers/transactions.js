@@ -13,12 +13,12 @@ export const listTransactions = async (req, res) => {
     let where = 'WHERE 1=1';
     const params = [];
     if (q) {
-      where += ' AND (order_number LIKE ? OR status LIKE ? OR id LIKE ?)';
+      where += ' AND (order_number LIKE ? OR payment_status LIKE ? OR CAST(id AS CHAR) LIKE ?)';
       const term = `%${q}%`;
       params.push(term, term, `%${q}%`);
     }
     if (status && status.toLowerCase() !== 'all') {
-      where += ' AND status = ?';
+      where += ' AND payment_status = ?';
       params.push(status);
     }
     if (dateFrom) {
@@ -35,7 +35,6 @@ export const listTransactions = async (req, res) => {
       const [countRows] = await pool.query(`SELECT COUNT(*) as cnt FROM orders ${where}`, params);
       total = countRows[0]?.cnt || 0;
     } catch (err) {
-      // Gracefully handle missing table/columns
       if (err && (err.code === 'ER_NO_SUCH_TABLE' || err.code === 'ER_BAD_FIELD_ERROR')) {
         return res.json({ success: true, page, pageSize, total: 0, items: [] });
       }
@@ -45,14 +44,17 @@ export const listTransactions = async (req, res) => {
     let rows = [];
     try {
       const [sel] = await pool.query(
-        `SELECT id, order_number, user_id, status, total_amount, created_at
+        `SELECT id, order_number, user_id, status, payment_status, payment_method, total, currency, created_at
          FROM orders
          ${where}
          ORDER BY created_at DESC
          LIMIT ? OFFSET ?`,
         [...params, pageSize, offset]
       );
-      rows = sel;
+      rows = sel.map((row) => ({
+        ...row,
+        total_amount: row.total,
+      }));
     } catch (err) {
       if (err && (err.code === 'ER_NO_SUCH_TABLE' || err.code === 'ER_BAD_FIELD_ERROR')) {
         return res.json({ success: true, page, pageSize, total: 0, items: [] });
@@ -66,5 +68,3 @@ export const listTransactions = async (req, res) => {
     return res.status(500).json({ success: false, error: 'Failed to fetch transactions' });
   }
 };
-
-

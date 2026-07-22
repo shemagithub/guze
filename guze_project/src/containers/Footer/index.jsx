@@ -105,25 +105,27 @@ const Footer = () => {
       { name: "About Us", path: "/aboutus" },
       { name: "Our Services", path: "/services" },
       { name: "Contact Us", path: "/contact" },
+      { name: "FAQ", path: "/faq" },
     ],
     services: [
       { name: "Custom Shoes", path: "/store" },
-      { name: "Art Gallery", path: "/art-gallery" },
-      { name: "Exclusive Items", path: "/store" },
-      { name: "Custom Orders", path: "/profile" },
+      { name: "Art Gallery", path: "/artgallery" },
+      { name: "Custom Orders", path: "/custom-order" },
+      { name: "GuzeQuill Books", path: "/guzequill" },
     ],
     support: [
       { name: "Help Center", path: "/help" },
+      { name: "Returns Policy", path: "/returns" },
       { name: "Terms of Service", path: "/terms" },
-      { name: "Legal", path: "/legal" },
+      { name: "Privacy Policy", path: "/privacy" },
     ]
   };
 
   const socialLinks = [
-    { icon: <FaFacebookF />, url: social?.facebook?.url || "https://facebook.com" },
-    { icon: <FaTwitter />, url: social?.twitter?.url || "https://twitter.com" },
-    { icon: <FaInstagram />, url: social?.instagram?.url || "https://instagram.com" },
-    { icon: <SiTiktok />, url: social?.tiktok?.url || "https://tiktok.com" },
+    { Icon: FaFacebookF, label: 'Facebook', url: social?.facebook?.url || 'https://facebook.com' },
+    { Icon: FaTwitter, label: 'Twitter', url: social?.twitter?.url || 'https://twitter.com' },
+    { Icon: FaInstagram, label: 'Instagram', url: social?.instagram?.url || 'https://instagram.com' },
+    { Icon: SiTiktok, label: 'TikTok', url: social?.tiktok?.url || 'https://tiktok.com' },
   ];
 
   return (
@@ -137,9 +139,9 @@ const Footer = () => {
           <div className="col-span-2 sm:col-span-2 md:col-span-3 lg:col-span-4 mb-4 sm:mb-6 md:mb-0">
             <div className="flex items-center gap-3 mb-4">
              
-              <h1 className="text-3xl sm:text-5xl font-black tracking-wide text-white font-['Montserrat']">
-                {branding.company_name}<span className="text-[#2c2c6c]"></span>
-              </h1>
+              <p className="text-3xl sm:text-5xl font-black tracking-wide text-white font-['Montserrat']">
+                {branding.company_name}
+              </p>
             </div>
             <p className="text-black/90 text-xs sm:text-base font-medium mb-4 sm:mb-6">
               Where creativity meets craftsmanship. We specialize in bringing your unique style to life through custom fashion, bespoke shoe designs, and vibrant graphic art.
@@ -244,23 +246,25 @@ const Footer = () => {
             <span className="hidden sm:inline">. All rights reserved.</span>
           </p>
           <div className="flex items-center gap-2 sm:gap-3 md:gap-4 order-1 sm:order-2">
-            {socialLinks.map((social, index) => (
+            {socialLinks.map((socialLink) => {
+              const { Icon, label, url } = socialLink;
+              return (
               <a
-                key={index}
-                href={social.url}
+                key={label}
+                href={url}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={`Visit GUZE Kustomz on ${label}`}
                 className="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-full bg-[#FFA500] flex items-center justify-center 
                   hover:bg-[#2c2c6c] hover:scale-110 transition-all duration-300
                   shadow-[2px_2px_8px_rgba(0,0,0,0.1)]
                   hover:shadow-[4px_4px_12px_rgba(0,0,0,0.2)]
                   text-black hover:text-white"
               >
-                <div className="text-base sm:text-lg md:text-xl">
-                  {social.icon}
-                </div>
+                <Icon className="text-base sm:text-lg md:text-xl" aria-hidden="true" />
               </a>
-            ))}
+            );
+            })}
           </div>
         </div>
       </div>

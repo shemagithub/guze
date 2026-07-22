@@ -1,4 +1,4 @@
-const API_BASE_URL = 'https://backend.guzekustomz.com/api';
+import { API_BASE_URL } from '../config/api';
 
 export type ProductStatus = 'available' | 'sold';
 export type ProductReorder = 'on' | 'off';

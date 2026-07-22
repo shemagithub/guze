@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getUserProfile } from '~api/userService.js';
 import { clearStoredSession } from '~utils/authSession';
 
@@ -16,38 +16,48 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [lastActivityAt, setLastActivityAt] = useState(Date.now());
+  const lastActivityAtRef = useRef(Date.now());
 
-  // Auto-logout after 20 minutes of inactivity
+  const logout = useCallback(() => {
+    setUser(null);
+    setToken(null);
+    clearStoredSession();
+    lastActivityAtRef.current = Date.now();
+  }, []);
+
+  // Auto-logout after 20 minutes of inactivity (ref-based to avoid re-renders on activity)
   useEffect(() => {
-    const INACTIVITY_LIMIT_MS = 20 * 60 * 1000; // 20 minutes
+    const INACTIVITY_LIMIT_MS = 20 * 60 * 1000;
     let timeoutId;
 
     const scheduleCheck = () => {
       clearTimeout(timeoutId);
-      const elapsed = Date.now() - lastActivityAt;
+      const elapsed = Date.now() - lastActivityAtRef.current;
       const remaining = Math.max(0, INACTIVITY_LIMIT_MS - elapsed);
       timeoutId = setTimeout(() => {
-        // If still inactive and authenticated, log out
-        if (token && user && Date.now() - lastActivityAt >= INACTIVITY_LIMIT_MS) {
+        if (token && user && Date.now() - lastActivityAtRef.current >= INACTIVITY_LIMIT_MS) {
           logout();
-        } else {
+        } else if (token && user) {
           scheduleCheck();
         }
       }, remaining || 0);
     };
 
-    scheduleCheck();
-    return () => clearTimeout(timeoutId);
-  }, [lastActivityAt, token, user]);
+    const touch = () => {
+      lastActivityAtRef.current = Date.now();
+      if (token && user) scheduleCheck();
+    };
 
-  // Track user activity events to refresh lastActivityAt
-  useEffect(() => {
-    const touch = () => setLastActivityAt(Date.now());
+    if (token && user) scheduleCheck();
+
     const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'];
-    events.forEach(evt => window.addEventListener(evt, touch, { passive: true }));
-    return () => events.forEach(evt => window.removeEventListener(evt, touch));
-  }, []);
+    events.forEach((evt) => window.addEventListener(evt, touch, { passive: true }));
+
+    return () => {
+      clearTimeout(timeoutId);
+      events.forEach((evt) => window.removeEventListener(evt, touch));
+    };
+  }, [token, user, logout]);
 
   useEffect(() => {
     const onSessionCleared = () => {
@@ -81,40 +91,35 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = (userData, authToken) => {
+  const login = useCallback((userData, authToken) => {
     setUser(userData);
     setToken(authToken);
     localStorage.setItem('user', JSON.stringify(userData));
     localStorage.setItem('token', authToken);
-    setLastActivityAt(Date.now());
-  };
+    lastActivityAtRef.current = Date.now();
+  }, []);
 
-  const logout = () => {
-    setUser(null);
-    setToken(null);
-    clearStoredSession();
-    setLastActivityAt(Date.now());
-  };
-
-  const updateUser = (updatedUserData) => {
+  const updateUser = useCallback((updatedUserData) => {
     setUser(updatedUserData);
     localStorage.setItem('user', JSON.stringify(updatedUserData));
-  };
+  }, []);
 
-  const isAuthenticated = () => {
+  const isAuthenticated = useCallback(() => {
     return !!user && !!token;
-  };
+  }, [user, token]);
 
-  const value = {
-    user,
-    token,
-    loading,
-    login,
-    logout,
-    updateUser,
-    isAuthenticated,
-    lastActivityAt,
-  };
+  const value = useMemo(
+    () => ({
+      user,
+      token,
+      loading,
+      login,
+      logout,
+      updateUser,
+      isAuthenticated,
+    }),
+    [user, token, loading, login, logout, updateUser, isAuthenticated]
+  );
 
   return (
     <AuthContext.Provider value={value}>

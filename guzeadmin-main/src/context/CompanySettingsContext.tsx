@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 // @ts-ignore
 import CompanySettingsService from "../services/companySettingsService";
+import { getStoredToken } from "../utils/auth";
 
 type SocialLink = { username?: string; url?: string; phone?: string };
 type CompanySettings = {
@@ -75,7 +76,7 @@ export const CompanySettingsProvider = ({ children }: { children: any }) => {
   };
 
   const refresh = async () => {
-    const token = localStorage.getItem("token");
+    const token = getStoredToken();
     try {
       setLoading(true);
       setError(null);

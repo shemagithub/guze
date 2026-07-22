@@ -1,6 +1,8 @@
 // Image utility functions for product and gallery images
 
-const BACKEND_URL = 'https://backend.guzekustomz.com';
+import { BACKEND_ORIGIN } from '../config/api';
+
+export const BACKEND_URL = BACKEND_ORIGIN;
 
 /**
  * Constructs the full URL for a product image

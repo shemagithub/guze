@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useGallery } from "../hooks/useGallery";
 import { GalleryItem } from "../utils/galleryApi";
+import { printConfigFromGalleryItem } from "../utils/galleryPrintDefaults";
 import { getGalleryImageUrl } from "../utils/imageUtils";
 import { formatFrw } from "../utils/currency";
 
@@ -221,11 +222,52 @@ const ViewGalleryItem = () => {
                   </h3>
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
-                      <span className="text-gray-600 dark:text-gray-400">Price:</span>
+                      <span className="text-gray-600 dark:text-gray-400">Original artwork price:</span>
                       <span className="text-2xl font-bold text-green-600 dark:text-green-400">{formatFrw(item.price)}</span>
                     </div>
                   </div>
                 </div>
+
+                {/* Print settings summary */}
+                {(() => {
+                  const print = printConfigFromGalleryItem(item);
+                  return (
+                    <div className="bg-white dark:bg-primary-dark rounded-xl p-6 shadow-lg border border-gray-200 dark:border-gray-600">
+                      <h3 className="text-xl font-bold text-primary dark:text-secondary mb-4">
+                        Print copy settings
+                      </h3>
+                      <div className="space-y-3 text-sm">
+                        <p>
+                          <span className="font-medium">Print available:</span>{' '}
+                          {print.print_available ? (
+                            <span className="text-green-700">Yes</span>
+                          ) : (
+                            <span className="text-gray-500">No</span>
+                          )}
+                        </p>
+                        {print.print_available && (
+                          <>
+                            <p className="text-gray-600 dark:text-gray-400 italic">{print.print_disclaimer}</p>
+                            <p>
+                              Framed {formatFrw(print.print_framed_extra_rwf)} · Canvas{' '}
+                              {formatFrw(print.print_canvas_extra_rwf)}
+                            </p>
+                            <ul className="space-y-1">
+                              {print.print_sizes
+                                .filter((s) => s.enabled)
+                                .map((s) => (
+                                  <li key={s.id} className="flex justify-between border-b border-gray-100 py-1">
+                                    <span>{s.label}</span>
+                                    <span className="font-medium">{formatFrw(s.price_rwf)}</span>
+                                  </li>
+                                ))}
+                            </ul>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>

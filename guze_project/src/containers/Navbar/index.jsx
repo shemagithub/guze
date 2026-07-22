@@ -6,6 +6,8 @@ import img1 from "~assets/img/img-gitanu-png.png";
 import { toast } from 'react-hot-toast';
 import SearchInput from "~components/Search"
 import CurrencySelector, { formatFrw } from "~components/CurrencySelector"
+import SearchResultPrice from "~components/SearchResultPrice";
+import { formatSearchResults } from "~utils/formatSearchResults";
 import { useAuth } from '~contexts/AuthContext';
 import {
   API_BASE_URL,
@@ -188,30 +190,7 @@ const Navbar = () => {
       const products = productsResponse.ok ? await productsResponse.json() : [];
       const galleryItems = galleryResponse.ok ? await galleryResponse.json() : [];
 
-      // Format results
-      const formattedResults = {
-        products: products.map(item => ({
-          id: item.id,
-          type: 'product',
-          title: item.title || 'Product',
-          description: item.description || item.details || '',
-          price: item.price,
-          image: item.frontimage ? `${IMAGE_BASE}${item.frontimage}` : null,
-          category: 'Store'
-        })),
-        gallery: galleryItems.map(item => ({
-          id: item.id,
-          type: 'gallery',
-          title: item.title || 'Artwork',
-          description: item.description || item.medium_description || '',
-          price: item.price,
-          image: item.frontimage ? `${IMAGE_BASE}${item.frontimage}` : null,
-          artist: item.artist,
-          category: 'Art Gallery'
-        }))
-      };
-
-      setSearchResults(formattedResults);
+      setSearchResults(formatSearchResults(products, galleryItems));
       setShowSearchDropdown(true);
     } catch (error) {
       console.error('Search error:', error);
@@ -1022,7 +1001,7 @@ const Navbar = () => {
           {/* Logo and Search Bar */}
           <div className="flex items-center gap-4 md:gap-6">
             <Link to="/" className="flex-shrink-0">
-            <img className="h-8 w-auto sm:h-10 md:h-12 xl:h-14" src={toAbsoluteMediaUrl(companyLogoUrl) || Logo} alt="Logo" />
+            <img className="h-8 w-auto sm:h-10 md:h-12 xl:h-14" src={toAbsoluteMediaUrl(companyLogoUrl) || Logo} alt="GUZE Kustomz logo — custom art and fashion in Kigali" />
             </Link>
               <SearchInput />
           </div>
@@ -1057,9 +1036,10 @@ const Navbar = () => {
               className="relative group p-1.5 hover:bg-black/5 rounded-full 
                 transition-all duration-200"
               ref={wishlistRef}
+              aria-label={`Go to wishlist with ${wishlistItems.length} items`}
             >
               <FaHeart className="text-[#000000] text-lg group-hover:scale-110 
-                transition-transform duration-200" />
+                transition-transform duration-200" aria-hidden="true" />
               <span className="absolute -top-1 -right-1 bg-[#ffb400] text-white 
                 text-[10px] w-3.5 h-3.5 rounded-full 
                 flex items-center justify-center">
@@ -1075,7 +1055,7 @@ const Navbar = () => {
                aria-label={`Go to cart with ${cartItems.length} items`}
             >
               <FaShoppingCart className="text-[#000000] text-lg 
-                group-hover:scale-110 transition-transform duration-200" />
+                group-hover:scale-110 transition-transform duration-200" aria-hidden="true" />
               <span className="absolute -top-1 -right-1 bg-[#ffb400] text-white 
                 text-[10px] w-3.5 h-3.5 rounded-full 
                 flex items-center justify-center">
@@ -1086,6 +1066,7 @@ const Navbar = () => {
              <Link
                to={isAuthenticated() ? "/profile" : "/login"}
                className="relative group p-2 hover:bg-black/5 rounded-full transition-all duration-200"
+               aria-label={isAuthenticated() ? 'Open profile' : 'Log in'}
              >
                {isAuthenticated() && user?.profile_image ? (
                  <img 
@@ -1094,7 +1075,7 @@ const Navbar = () => {
                    className="w-8 h-8 rounded-full object-cover group-hover:scale-110 transition-transform duration-200"
                  />
                ) : (
-                 <FaUser className="text-[#000000] text-xl group-hover:scale-110 transition-transform duration-200" />
+                 <FaUser className="text-[#000000] text-xl group-hover:scale-110 transition-transform duration-200" aria-hidden="true" />
                )}
              </Link>
         </div>
@@ -1128,7 +1109,7 @@ const Navbar = () => {
           {/* Logo - Hidden when search is expanded */}
           {!isSearchExpanded && (
             <Link to="/" className="flex-shrink-0">
-              <img className="h-8 w-auto" src={toAbsoluteMediaUrl(companyLogoUrl) || Logo} alt="Logo" />
+              <img className="h-8 w-auto" src={toAbsoluteMediaUrl(companyLogoUrl) || Logo} alt="GUZE Kustomz logo — custom art and fashion in Kigali" />
             </Link>
           )}
 
@@ -1151,8 +1132,9 @@ const Navbar = () => {
             <button
                 onClick={handleSearchClose}
                 className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                aria-label="Close search"
             >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -1230,10 +1212,8 @@ const Navbar = () => {
                                 <span className="text-xs bg-[#2c2c6c]/10 text-[#2c2c6c] px-2 py-1 rounded">
                                   {result.category}
                                 </span>
-                                {result.price && (
-                                  <span className="text-sm font-medium text-green-600">
-                                    ${result.price}
-                                  </span>
+                                {result.price != null && result.price !== '' && (
+                                  <SearchResultPrice price={result.price} />
                                 )}
                 </div>
               </div>
@@ -1269,8 +1249,9 @@ const Navbar = () => {
                 onClick={handleSearchClick}
                 className="relative group p-1.5 hover:bg-black/5 rounded-full 
                   transition-all duration-200"
+                aria-label="Open search"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#000000] group-hover:scale-110 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#000000] group-hover:scale-110 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </button>
@@ -1285,9 +1266,10 @@ const Navbar = () => {
                   className="relative group p-1.5 hover:bg-black/5 rounded-full 
                     transition-all duration-200"
                   data-wishlist-trigger
+                  aria-label={`Go to wishlist with ${wishlistItems.length} items`}
                 >
                   <FaHeart className="text-[#000000] text-lg group-hover:scale-110 
-                  transition-transform duration-200" />
+                  transition-transform duration-200" aria-hidden="true" />
                 <span className="absolute -top-1 -right-1 bg-[#ffb400] text-white 
                     text-[10px] w-3.5 h-3.5 rounded-full 
                     flex items-center justify-center">
@@ -1303,9 +1285,10 @@ const Navbar = () => {
                   transition-all duration-200 cart-trigger"
                 onClick={() => { setIsCartOpen(false); navigate('/cart'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                   ref={cartDropdownRef}
+                aria-label={`Go to cart with ${cartItems.length} items`}
               >
                   <FaShoppingCart className="text-[#000000] text-lg group-hover:scale-110 
-                    transition-transform duration-200" />
+                    transition-transform duration-200" aria-hidden="true" />
                 <span className="absolute -top-1 -right-1 bg-[#ffb400] text-white 
                     text-[10px] w-3.5 h-3.5 rounded-full 
                     flex items-center justify-center">
@@ -1327,7 +1310,7 @@ const Navbar = () => {
                       className="w-6 h-6 rounded-full object-cover group-hover:scale-110 transition-transform duration-200"
                     />
                   ) : (
-                    <FaUser className="text-[#000000] text-lg group-hover:scale-110 transition-transform duration-200" />
+                    <FaUser className="text-[#000000] text-lg group-hover:scale-110 transition-transform duration-200" aria-hidden="true" />
                   )}
                 </button>
               </div>

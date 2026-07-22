@@ -1,4 +1,4 @@
-﻿// *********************
+// *********************
 // Role of the component: Order table component that displays the orders in a table
 // Name of the component: OrderTable.tsx
 // Developer: Aleksandar Kuzmanovic
@@ -8,7 +8,7 @@
 // Output: OrderTable component that displays the orders in a table with real data
 // *********************
 
-import { HiOutlineEye, HiOutlineX } from "react-icons/hi";
+import { HiOutlineEye, HiOutlineTrash, HiOutlineX } from "react-icons/hi";
 import { useEffect, useState } from "react";
 import { getAllOrders, AdminOrder, updateOrderStatus, updatePaymentStatus, deleteOrder } from "../api/adminOrders";
 import OrderDetailsModal from "./OrderDetailsModal";
@@ -20,6 +20,8 @@ import {
   TableStatusBadge,
   getTableRowClass,
 } from "./table";
+import TablePaginationFooter from "./TablePaginationFooter";
+import { getTotalPages } from "../utils/pagination";
 
 interface OrderTableProps {
   searchTerm?: string;
@@ -32,7 +34,9 @@ const OrderTable = ({ searchTerm = "", statusFilter = "", paymentStatusFilter = 
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
   const [totalPages, setTotalPages] = useState<number>(1);
+  const [totalItems, setTotalItems] = useState<number>(0);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
@@ -41,21 +45,26 @@ const OrderTable = ({ searchTerm = "", statusFilter = "", paymentStatusFilter = 
   const [deleteSuccess, setDeleteSuccess] = useState<string | null>(null);
 
   useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, paymentStatusFilter]);
+
+  useEffect(() => {
     fetchOrders();
-  }, [currentPage, searchTerm, statusFilter, paymentStatusFilter]);
+  }, [currentPage, pageSize, searchTerm, statusFilter, paymentStatusFilter]);
 
   const fetchOrders = async () => {
     try {
       setLoading(true);
       const data = await getAllOrders({ 
         page: currentPage, 
-        limit: 10,
+        limit: pageSize,
         search: searchTerm || undefined,
         status: statusFilter || undefined,
         payment_status: paymentStatusFilter || undefined
       });
       setOrders(data.orders);
       setTotalPages(data.pagination.totalPages);
+      setTotalItems(data.pagination.total);
     } catch (e: any) {
       setError(e.message || "Failed to load orders");
     } finally {
@@ -284,42 +293,15 @@ const OrderTable = ({ searchTerm = "", statusFilter = "", paymentStatusFilter = 
         </div>
       </div>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 mt-6 pt-4 border-t">
-          <button
-            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-            disabled={currentPage === 1}
-            className="p-2 rounded-full hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-          >
-            ←
-          </button>
-          
-          <div className="flex items-center gap-1">
-            {[...Array(totalPages)].map((_, index) => (
-              <button
-                key={index}
-                onClick={() => setCurrentPage(index + 1)}
-                className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors duration-200 ${
-                  currentPage === index + 1 
-                    ? 'bg-blue-500 text-white' 
-                    : 'hover:bg-secondary text-gray-600'
-                }`}
-              >
-                {index + 1}
-              </button>
-            ))}
-          </div>
-
-          <button
-            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-            disabled={currentPage === totalPages}
-            className="p-2 rounded-full hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-          >
-            →
-          </button>
-        </div>
-      )}
+      <TablePaginationFooter
+        currentPage={currentPage}
+        totalPages={totalPages || getTotalPages(totalItems, pageSize)}
+        totalItems={totalItems}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+        className="mt-6 border-t border-gray-200 pt-4 dark:border-gray-600"
+      />
 
       {/* Order Details Modal */}
       <OrderDetailsModal

@@ -1,3 +1,4 @@
+export { default as ConfirmDialog } from "./ConfirmDialog";
 export { default as Header } from "./Header";
 export { default as Sidebar } from "./Sidebar";
 export { default as SingleStats }  from "./SingleStats";
@@ -19,6 +20,7 @@ export { default as ProductTable } from "./ProductTable";
 export { default as SearchInput, GuzeSearchField } from "./SearchInput";
 export { default as RowsPerPage } from "./RowsPerPage";
 export { default as Pagination } from "./Pagination";
+export { default as TablePaginationFooter } from "./TablePaginationFooter";
 export { default as OrderTable } from "./OrderTable";
 export { default as OrderDetailsModal } from "./OrderDetailsModal";
 export { default as AdminInvoice } from "./AdminInvoice";

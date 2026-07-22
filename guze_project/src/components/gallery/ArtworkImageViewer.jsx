@@ -81,9 +81,16 @@ const ArtworkImageViewer = ({
     );
   }
 
+  const handleFrameClick = (e) => {
+    if (!onSlideClick) return;
+    if (e.target.closest('.guze-carousel-nav')) return;
+    handleSlideClick(index, e);
+  };
+
   return (
     <div
       className={`guze-art-frame guze-swipe-area relative ${interactionClassName} ${className}`}
+      onClick={onSlideClick ? handleFrameClick : undefined}
       {...frameHandlers}
     >
       <div className="guze-art-frame-inner overflow-hidden select-none">

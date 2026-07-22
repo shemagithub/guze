@@ -13,12 +13,13 @@ const ProtectedRoute = ({ children, requireAuth = true }) => {
   // If authentication is required and user is not authenticated
   if (requireAuth && !isAuthenticated()) {
     const isCheckoutFlow =
+      location.pathname === '/complete-order' ||
       location.pathname === '/checkout' ||
       location.pathname === '/checkoutpayment' ||
       location.pathname === '/payment' ||
       location.pathname === '/paymentgallery';
     const loginState = isCheckoutFlow
-      ? { from: '/checkout', ...(location.state || {}) }
+      ? { from: location.pathname, ...(location.state || {}) }
       : { from: location };
 
     return <Navigate to="/login" state={loginState} replace />;

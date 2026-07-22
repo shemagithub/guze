@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import PropTypes from 'prop-types';
-import { FaChevronLeft, FaChevronRight } from 'react-icons/fa';
+import { FaChevronLeft, FaChevronRight, FaExpand } from 'react-icons/fa';
 import ArtworkFullscreenModal from '~components/gallery/ArtworkFullscreenModal';
 import { useSwipeCarousel } from '~hooks/useSwipeCarousel';
 import { useImageFrameControls, mergeFrameHandlers } from '~hooks/useImageFrameControls';
@@ -137,20 +137,31 @@ const ProductImageGrid = ({
         <div
           className={`guze-swipe-area relative flex flex-1 items-center justify-center ${
             hasMultiple ? 'mx-10 sm:mx-12' : 'mx-2'
-          } ${isPayment ? 'min-h-[180px] sm:min-h-[220px]' : 'min-h-[200px] sm:min-h-[240px]'} cursor-zoom-in`}
+          } ${isPayment ? 'min-h-[180px] sm:min-h-[220px]' : 'min-h-[200px] sm:min-h-[240px]'}`}
+          onClick={handleImageClick}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           onPointerDown={(e) => {
             interactionHandlers.onPointerDown?.(e);
             swipeHandlers.onPointerDown?.(e);
           }}
+          onPointerMove={swipeHandlers.onPointerMove}
           onPointerUp={swipeHandlers.onPointerUp}
           onPointerCancel={swipeHandlers.onPointerCancel}
         >
+          <div
+            className="pointer-events-none absolute right-1 top-1 z-20 flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-white sm:right-2 sm:px-2.5 sm:py-1 sm:text-xs"
+            aria-hidden
+          >
+            <FaExpand className="text-[10px] sm:text-xs" />
+            <span className="hidden sm:inline">Tap or click to enlarge</span>
+            <span className="sm:hidden">Tap to enlarge</span>
+          </div>
+
           <button
             type="button"
             onClick={handleImageClick}
-            className={`flex w-full items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb400] ${
+            className={`flex w-full cursor-zoom-in touch-manipulation items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb400] ${
               isPayment
                 ? 'max-h-[200px] sm:max-h-[240px]'
                 : 'max-h-[220px] sm:max-h-[260px] md:max-h-[280px] rounded-xl'

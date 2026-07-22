@@ -1,9 +1,11 @@
 import {  ImagePreview } from "../components";
+import GalleryPrintSettings from "../components/GalleryPrintSettings";
 import { HiOutlineChevronRight, HiOutlinePencil, HiOutlineX } from "react-icons/hi";
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useGallery } from "../hooks/useGallery";
 import { UpdateGalleryData, GalleryItem } from "../utils/galleryApi";
+import { DEFAULT_GALLERY_PRINT_FORM, printConfigFromGalleryItem } from "../utils/galleryPrintDefaults";
 import { getGalleryImageUrl, isValidImageFile, isValidImageSize, formatImageSize } from "../utils/imageUtils";
 
 const EditGalleryItem = () => {
@@ -19,6 +21,8 @@ const EditGalleryItem = () => {
     artist: '',
     price: 0,
   });
+
+  const [printSettings, setPrintSettings] = useState(DEFAULT_GALLERY_PRINT_FORM);
 
   const [imageFiles, setImageFiles] = useState<{
     frontimage?: File;
@@ -47,6 +51,7 @@ const EditGalleryItem = () => {
           artist: itemData.artist || '',
           price: itemData.price,
         });
+        setPrintSettings(printConfigFromGalleryItem(itemData));
       } catch (error) {
         console.error('Failed to fetch gallery item:', error);
         navigate('/gallery');
@@ -120,6 +125,7 @@ const EditGalleryItem = () => {
       
       const galleryDataWithImages = {
         ...formData,
+        ...printSettings,
         ...imageFiles,
         ...(formData.price && { price: Number(formData.price) })
       };
@@ -286,6 +292,8 @@ const EditGalleryItem = () => {
                       </div>
                     </div>
                   </div>
+
+                  <GalleryPrintSettings value={printSettings} onChange={setPrintSettings} />
                 </div>
 
                 {/* Images */}

@@ -5,7 +5,8 @@ import Invoice from './form/Invoice';
 import ProductItemDetailsModal from './ProductItemDetailsModal';
 import { formatCurrencySync, formatFrw, formatMoney, getSelectedCurrency, currencies } from "~components/CurrencySelector";
 import LoadingScreen from './LoadingScreen';
-import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
+import OrderProgress from './OrderProgress';
+import { API_BASE_URL, IMAGE_BASE, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
 const OrderDetails = () => {
   const { orderId } = useParams();
@@ -326,6 +327,13 @@ const OrderDetails = () => {
                 </div>
               </div>
             </div>
+
+            <OrderProgress
+              type="store"
+              paymentStatus={order.status}
+              orderStatus={order.orderStatus}
+              className="mb-0"
+            />
 
             {/* Order Items */}
             <div className="bg-white rounded-lg shadow-sm p-6">

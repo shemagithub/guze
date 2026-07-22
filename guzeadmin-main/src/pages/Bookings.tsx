@@ -8,8 +8,7 @@ import {
   GuzeSearchField,
   PanelDateInput,
   PanelSelect,
-  Pagination,
-  RowsPerPage,
+  TablePaginationFooter,
   ResponsiveTable,
   BookingsTable,
   BookingForm,
@@ -421,13 +420,8 @@ const Bookings = () => {
             </div>
             
             {/* Controls */}
-            <div className="flex flex-col sm:flex-row gap-4 sm:gap-0 sm:justify-between sm:items-center mb-6">
-              <div className="text-sm text-primary/70 dark:text-secondary/80">
-                Showing {bookings.length} of {totalCount} bookings
-              </div>
-              <div className="flex items-center gap-4">
-                <RowsPerPage value={rowsPerPage} onChange={handleRowsPerPageChange} />
-              </div>
+            <div className="mb-6 text-sm text-primary/70 dark:text-secondary/80">
+              Showing {bookings.length} of {totalCount} bookings on this page
             </div>
             
             {/* Bookings Table */}
@@ -440,16 +434,15 @@ const Bookings = () => {
               loading={loading}
             />
             
-            {/* Pagination */}
-            {totalPages > 1 && (
-            <div className="mt-6">
-                <Pagination
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  onPageChange={handlePageChange}
-                />
-            </div>
-            )}
+            <TablePaginationFooter
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalCount}
+              pageSize={rowsPerPage}
+              onPageChange={handlePageChange}
+              onPageSizeChange={handleRowsPerPageChange}
+              className="mt-6"
+            />
           </div>
         </div>
 

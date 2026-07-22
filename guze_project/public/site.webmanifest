@@ -1,0 +1,26 @@
+{
+  "name": "GUZE Kustomz",
+  "short_name": "GUZE",
+  "description": "Custom art, fashion design, and creative services in Kigali, Rwanda.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FEF7DD",
+  "theme_color": "#333B8A",
+  "icons": [
+    {
+      "src": "/favicon-48x48.png",
+      "sizes": "48x48",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

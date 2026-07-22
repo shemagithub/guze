@@ -1,11 +1,11 @@
-﻿import {
+import {
   HiOutlineChevronRight,
   HiOutlineStar,
   HiOutlineTrash,
   HiOutlineEye,
 } from "react-icons/hi";
 import { useState, useEffect } from "react";
-import { ExportDropdown, GuzeAddButton, GuzeSearchField, GuzeSortPanel, PanelRadioGroup } from "../components";
+import { ExportDropdown, GuzeAddButton, GuzeSearchField, GuzeSortPanel, PanelRadioGroup, TablePaginationFooter } from "../components";
 import { exportTableData, type ExportFormat } from "../utils/exportFile";
 import { formatFrw } from "../utils/currency";
 
@@ -355,48 +355,14 @@ const Reviews = () => {
             </div>
           </div>
 
-          {/* Pagination */}
-          <div className="guze-page-footer">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-primary dark:text-secondary">Show</span>
-              <select
-                value={rowsPerPage}
-                onChange={(e) => {
-                  setRowsPerPage(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="border border-primary/30 dark:border-secondary/30 rounded px-2 py-1 text-sm dark:bg-gray-700 dark:text-white"
-              >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-              </select>
-              <span className="text-sm text-primary dark:text-secondary">entries</span>
-            </div>
-            
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-                className="px-3 py-1 border border-primary/30 dark:border-secondary/30 rounded disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-white"
-              >
-                Previous
-              </button>
-              
-              <span className="text-sm text-primary dark:text-secondary">
-                Page {currentPage} of {totalPages}
-              </span>
-              
-              <button
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className="px-3 py-1 border border-primary/30 dark:border-secondary/30 rounded disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-white"
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <TablePaginationFooter
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={sortedRatings.length}
+            pageSize={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setRowsPerPage}
+          />
         </div>
       </div>
 

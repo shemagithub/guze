@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '~contexts/AuthContext.jsx';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
+import Seo from '~components/SEO/Seo';
 
 const BookingPage = () => {
   const location = useLocation();
@@ -231,6 +232,16 @@ const BookingPage = () => {
   };
 
   return (
+    <>
+    <Seo
+      title="Book a Session"
+      description="Book a painting session, creative workshop, or service with GUZE Kustomz in Kigali, Rwanda."
+      path="/book"
+      breadcrumbs={[
+        { name: 'Home', path: '/' },
+        { name: 'Book a Session' },
+      ]}
+    />
     <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-8 sm:pb-12 px-3 sm:px-4 md:px-6">
       <div className="max-w-7xl mx-auto">
       <div className="grid grid-cols-1 md:grid-cols-[2fr_3fr] gap-4 sm:gap-6 md:gap-8 lg:gap-20">
@@ -652,6 +663,7 @@ const BookingPage = () => {
               </div>
         </div>
       </div>
+    </>
   );
 };
 

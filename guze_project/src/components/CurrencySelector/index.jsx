@@ -2,11 +2,13 @@ import { useState, useRef, useEffect } from 'react';
 import { FaChevronDown } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
 import BlueSmokeLoader from '~components/BlueSmokeLoader';
+import { applyRegionalPrice, markCurrencyManuallySet, getRegionalPricing, syncRegionalPricingForCurrency, getRegionalMultiplier, getCurrencyPricingLabel } from '~utils/regionalPricing';
 
 // Currency data
 export const currencies = [
   { code: 'RWF', name: 'Rwandan Franc', symbol: 'RWF' },
   { code: 'USD', name: 'US Dollar', symbol: '$' },
+  { code: 'CAD', name: 'Canadian Dollar', symbol: 'CA$' },
   { code: 'EUR', name: 'Euro', symbol: '€' },
   { code: 'GBP', name: 'British Pound', symbol: '£' },
   { code: 'KES', name: 'Kenyan Shilling', symbol: 'KES' },
@@ -39,21 +41,81 @@ const getApiKey = () => {
 
 const EXCHANGE_RATE_API_KEY = getApiKey();
 const EXCHANGE_RATE_API_URL = 'https://v6.exchangerate-api.com/v6';
-const BASE_CURRENCY = 'RWF';
 const CACHE_DURATION = 60 * 60 * 1000; // 1 hour in milliseconds
-const CACHE_KEY = 'exchange_rates_cache';
-const CACHE_TIMESTAMP_KEY = 'exchange_rates_timestamp';
+const CACHE_KEY = 'exchange_rates_cache_v4';
+const CACHE_TIMESTAMP_KEY = 'exchange_rates_timestamp_v4';
 let hasWarnedMissingKey = false;
 
-// Fallback exchange rates (used if API fails)
+/** Fixed Google rate: 1 CAD = 1049.46 RWF → CAD per 1 RWF */
+export const CAD_PER_RWF = 1 / 1049.46;
+
+// Amount of target currency per 1 RWF (e.g. CAD ≈ 0.000953 means 55,000 RWF ≈ CA$52)
 const fallbackRates = {
   RWF: 1,
-  USD: 0.0008,
-  EUR: 0.00074,
-  GBP: 0.00063,
-  KES: 0.10,
-  UGX: 2.5,
+  USD: 0.00071,
+  CAD: CAD_PER_RWF,
+  EUR: 0.00065,
+  GBP: 0.00056,
+  KES: 0.094,
+  UGX: 2.85,
 };
+
+const MAJOR_FX_CODES = ['USD', 'CAD', 'EUR', 'GBP'];
+
+function isPlausibleRate(code, rate) {
+  const n = Number(rate);
+  if (!Number.isFinite(n) || n <= 0) return false;
+  if (MAJOR_FX_CODES.includes(code)) return n > 0 && n < 0.05;
+  if (code === 'KES') return n > 0.01 && n < 0.5;
+  if (code === 'UGX') return n > 0.5 && n < 10;
+  return n > 0;
+}
+
+/** Normalize API output to "target currency per 1 RWF". */
+function sanitizeRwfRate(code, rate) {
+  let n = Number(rate);
+  if (!Number.isFinite(n) || n <= 0) return fallbackRates[code] ?? null;
+
+  // API sometimes returns inverted values (e.g. 1049 instead of ~0.000953 for CAD)
+  if (MAJOR_FX_CODES.includes(code) && n >= 1) {
+    n = 1 / n;
+  }
+
+  if (!isPlausibleRate(code, n)) {
+    return fallbackRates[code] ?? null;
+  }
+
+  return n;
+}
+
+/** Build RWF-based rates using USD pivot (reliable on exchangerate-api). */
+function buildRatesFromUsdBase(usdRates) {
+  const rwfPerUsd = Number(usdRates?.RWF);
+  if (!rwfPerUsd || rwfPerUsd <= 0) return { ...fallbackRates };
+
+  const result = { RWF: 1 };
+  currencies.forEach(({ code }) => {
+    if (code === 'RWF') return;
+    const foreignPerUsd = Number(usdRates[code]);
+    if (!foreignPerUsd || foreignPerUsd <= 0) {
+      result[code] = fallbackRates[code];
+      return;
+    }
+    const rate = foreignPerUsd / rwfPerUsd;
+    result[code] = sanitizeRwfRate(code, rate) ?? fallbackRates[code];
+  });
+  result.CAD = CAD_PER_RWF;
+  return result;
+}
+
+function resolveRate(currencyCode, rates) {
+  if (currencyCode === 'RWF') return 1;
+  // Pin CAD to the configured Google rate (1 CAD = 1049.46 RWF)
+  if (currencyCode === 'CAD') return CAD_PER_RWF;
+  const raw = rates?.[currencyCode];
+  const sanitized = sanitizeRwfRate(currencyCode, raw);
+  return sanitized ?? fallbackRates[currencyCode] ?? null;
+}
 
 // Get cached exchange rates
 const getCachedRates = () => {
@@ -102,9 +164,14 @@ export const fetchExchangeRates = async () => {
   }
 
   try {
-    // Build API URL - if no key provided, try without key (may have rate limits)
-    const apiUrl = `${EXCHANGE_RATE_API_URL}/${EXCHANGE_RATE_API_KEY}/latest/${BASE_CURRENCY}`;
-    
+    const apiUrl = EXCHANGE_RATE_API_KEY
+      ? `${EXCHANGE_RATE_API_URL}/${EXCHANGE_RATE_API_KEY}/latest/USD`
+      : null;
+
+    if (!apiUrl) {
+      throw new Error('Exchange rate API key missing');
+    }
+
     const response = await fetch(apiUrl);
     
     if (!response.ok) {
@@ -114,25 +181,7 @@ export const fetchExchangeRates = async () => {
     const data = await response.json();
     
     if (data.result === 'success' && data.conversion_rates) {
-      const rates = data.conversion_rates;
-      
-      // Ensure RWF is always 1
-      rates[BASE_CURRENCY] = 1;
-      
-      // Filter only the currencies we support
-      const filteredRates = {};
-      currencies.forEach(currency => {
-        if (rates[currency.code] !== undefined) {
-          filteredRates[currency.code] = rates[currency.code];
-        }
-      });
-      
-      // Ensure all currencies have rates (use fallback if missing)
-      currencies.forEach(currency => {
-        if (!filteredRates[currency.code]) {
-          filteredRates[currency.code] = fallbackRates[currency.code] || 1;
-        }
-      });
+      const filteredRates = buildRatesFromUsdBase(data.conversion_rates);
       
       // Cache the rates
       cacheRates(filteredRates);
@@ -145,6 +194,7 @@ export const fetchExchangeRates = async () => {
     console.warn('Failed to fetch exchange rates from API, using fallback:', error);
     
     // Return fallback rates if API fails
+    cacheRates(fallbackRates);
     return fallbackRates;
   }
 };
@@ -182,46 +232,52 @@ export const getSelectedCurrency = () => {
   }
 };
 
+function roundDisplayAmount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n) : 0;
+}
+
 // Convert amount from RWF to selected currency (async)
+// Foreign currencies use pure FX (CAD: 1 CAD = 1049.46 RWF). No regional markup.
 export const convertCurrency = async (amountInRWF, currencyCode = null) => {
   const currency = currencyCode || getSelectedCurrency();
-  
+  const baseRwf = Number(amountInRWF) || 0;
+
   if (currency === 'RWF') {
-    return Number(amountInRWF).toFixed(2);
+    return String(roundDisplayAmount(applyRegionalPrice(baseRwf, currency)));
   }
 
   try {
     const rates = await getExchangeRates();
-    const rate = rates[currency];
-    
+    const rate = resolveRate(currency, rates);
+
     if (!rate) {
       console.warn(`Rate not found for ${currency}, using fallback`);
-      const fallbackRate = fallbackRates[currency] || 1;
-      return (Number(amountInRWF) * fallbackRate).toFixed(2);
+      return String(roundDisplayAmount(baseRwf * (fallbackRates[currency] || 0)));
     }
-    
-    return (Number(amountInRWF) * rate).toFixed(2);
+
+    return String(roundDisplayAmount(baseRwf * rate));
   } catch (error) {
     console.error('Error converting currency:', error);
-    const fallbackRate = fallbackRates[currency] || 1;
-    return (Number(amountInRWF) * fallbackRate).toFixed(2);
+    const fallbackRate = fallbackRates[currency] || 0;
+    return String(roundDisplayAmount(baseRwf * fallbackRate));
   }
 };
 
 // Synchronous version using cached rates (for immediate display)
 export const convertCurrencySync = (amountInRWF, currencyCode = null) => {
   const currency = currencyCode || getSelectedCurrency();
-  
+  const baseRwf = Number(amountInRWF) || 0;
+
   if (currency === 'RWF') {
-    return Number(amountInRWF).toFixed(2);
+    return String(roundDisplayAmount(applyRegionalPrice(baseRwf, currency)));
   }
 
-  // Try to get cached rates
   const cached = getCachedRates();
   const rates = cached || fallbackRates;
-  const rate = rates[currency] || fallbackRates[currency] || 1;
-  
-  return (Number(amountInRWF) * rate).toFixed(2);
+  const rate = resolveRate(currency, rates);
+
+  return String(roundDisplayAmount(baseRwf * (rate || 0)));
 };
 
 // Format Rwandan Franc with commas: 1000000 → "1,000,000FRW"
@@ -235,9 +291,9 @@ export const formatFrw = (amount, fallback = '0FRW') => {
 export const formatMoney = (amount, currency = 'RWF', fallback = '0FRW') => {
   const code = String(currency || 'RWF').toUpperCase();
   if (code === 'RWF' || code === 'FRW') return formatFrw(amount, fallback);
-  const num = Number(amount);
+  const num = roundDisplayAmount(amount);
   if (!Number.isFinite(num)) return fallback;
-  return `${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${code}`;
+  return `${num.toLocaleString('en-US')} ${code}`;
 };
 
 // Format currency amount with symbol (async)
@@ -246,10 +302,10 @@ export const formatCurrency = async (amount, currencyCode = null) => {
   const currencyObj = currencies.find(c => c.code === currency) || currencies[0];
 
   if (currency === 'RWF') {
-    return formatFrw(amount);
+    return formatFrw(applyRegionalPrice(amount, currency));
   }
   const convertedAmount = await convertCurrency(amount, currency);
-  return `${currencyObj.symbol}${Number(convertedAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currencyObj.symbol}${roundDisplayAmount(convertedAmount).toLocaleString('en-US')}`;
 };
 
 // Synchronous version for immediate display
@@ -258,10 +314,10 @@ export const formatCurrencySync = (amount, currencyCode = null) => {
   const currencyObj = currencies.find(c => c.code === currency) || currencies[0];
 
   if (currency === 'RWF') {
-    return formatFrw(amount);
+    return formatFrw(applyRegionalPrice(amount, currency));
   }
   const convertedAmount = convertCurrencySync(amount, currency);
-  return `${currencyObj.symbol}${Number(convertedAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currencyObj.symbol}${roundDisplayAmount(convertedAmount).toLocaleString('en-US')}`;
 };
 
 // Helper function to prepare price data with currency conversion for storage
@@ -361,12 +417,41 @@ const CurrencySelector = ({ variant = 'desktop' }) => {
   const currencyRef = useRef(null);
   
   // Get selected currency from localStorage or default to RWF
-  const [selectedCurrency, setSelectedCurrency] = useState(() => {
-    return getSelectedCurrency();
-  });
+  const [selectedCurrency, setSelectedCurrency] = useState(() => getSelectedCurrency());
+  const [pricingRegion, setPricingRegion] = useState(() => getRegionalPricing());
 
   // Fetch exchange rates on component mount
   useEffect(() => {
+    try {
+      localStorage.removeItem('exchange_rates_cache');
+      localStorage.removeItem('exchange_rates_timestamp');
+      localStorage.removeItem('exchange_rates_cache_v2');
+      localStorage.removeItem('exchange_rates_timestamp_v2');
+      localStorage.removeItem('exchange_rates_cache_v3');
+      localStorage.removeItem('exchange_rates_timestamp_v3');
+      // Clear stale Canada ×1.32 regional cache so CAD uses pure FX
+      try {
+        const region = JSON.parse(localStorage.getItem('guze_pricing_region') || '{}');
+        if (
+          String(region?.country_code || '').toUpperCase() === 'CA' ||
+          String(region?.default_currency || '').toUpperCase() === 'CAD' ||
+          String(region?.pricing_currency || '').toUpperCase() === 'CAD'
+        ) {
+          region.multiplier = 1;
+          localStorage.setItem('guze_pricing_region', JSON.stringify(region));
+        }
+        const map = JSON.parse(localStorage.getItem('guze_currency_pricing_map') || '{}');
+        if (map.CAD) {
+          map.CAD = { ...map.CAD, multiplier: 1 };
+          localStorage.setItem('guze_currency_pricing_map', JSON.stringify(map));
+        }
+      } catch {
+        /* ignore */
+      }
+    } catch {
+      /* ignore */
+    }
+
     const loadExchangeRates = async () => {
       setIsLoadingRates(true);
       try {
@@ -398,9 +483,15 @@ const CurrencySelector = ({ variant = 'desktop' }) => {
       setSelectedCurrency(getSelectedCurrency());
     };
 
+    const handlePricingUpdate = () => {
+      setPricingRegion(getRegionalPricing());
+    };
+
     window.addEventListener('currency:updated', handleCurrencyUpdate);
+    window.addEventListener('pricing:updated', handlePricingUpdate);
     return () => {
       window.removeEventListener('currency:updated', handleCurrencyUpdate);
+      window.removeEventListener('pricing:updated', handlePricingUpdate);
     };
   }, []);
 
@@ -424,9 +515,14 @@ const CurrencySelector = ({ variant = 'desktop' }) => {
   const handleCurrencyChange = (currencyCode) => {
     setSelectedCurrency(currencyCode);
     try {
+      markCurrencyManuallySet();
+      syncRegionalPricingForCurrency(currencyCode);
       localStorage.setItem('selectedCurrency', currencyCode);
       window.dispatchEvent(new Event('currency:updated'));
-      toast.success(`Currency changed to ${currencies.find(c => c.code === currencyCode)?.name}`);
+      const tierLabel = getCurrencyPricingLabel(currencyCode);
+      const mult = getRegionalMultiplier(currencyCode);
+      const suffix = tierLabel ? ` (${tierLabel} ×${mult.toFixed(2)})` : '';
+      toast.success(`Currency changed to ${currencies.find(c => c.code === currencyCode)?.name}${suffix}`);
     } catch (error) {
       console.error('Error saving currency:', error);
     }
@@ -442,7 +538,7 @@ const CurrencySelector = ({ variant = 'desktop' }) => {
   // Get current rate for display
   const getCurrentRate = (currencyCode) => {
     const rates = exchangeRates || fallbackRates;
-    return rates[currencyCode] || 1;
+    return resolveRate(currencyCode, rates) || fallbackRates[currencyCode] || 0;
   };
 
   return (
@@ -480,6 +576,8 @@ const CurrencySelector = ({ variant = 'desktop' }) => {
             {currencies.map((currency) => {
               const rate = getCurrentRate(currency.code);
               const isSelected = selectedCurrency === currency.code;
+              const tierMult = getRegionalMultiplier(currency.code);
+              const tierLabel = getCurrencyPricingLabel(currency.code);
               
               return (
                 <button
@@ -505,9 +603,14 @@ const CurrencySelector = ({ variant = 'desktop' }) => {
                     <span className={`${isMobile ? 'text-[10px] sm:text-xs' : 'text-xs'} text-gray-500 truncate`}>
                       {currency.name}
                     </span>
+                    {tierLabel && tierMult !== 1 && (
+                      <span className={`${isMobile ? 'text-[9px] sm:text-[10px]' : 'text-[10px]'} text-[#333B8A] mt-0.5`}>
+                        {tierLabel} · ×{tierMult.toFixed(2)}
+                      </span>
+                    )}
                     {currency.code !== 'RWF' && (
                       <span className={`${isMobile ? 'text-[9px] sm:text-[10px]' : 'text-[10px]'} text-gray-400 mt-0.5`}>
-                        1 RWF = {rate.toFixed(6)} {currency.code}
+                        1 RWF = {rate > 0 ? rate.toFixed(6) : '—'} {currency.code}
                       </span>
                     )}
                   </div>
@@ -520,6 +623,27 @@ const CurrencySelector = ({ variant = 'desktop' }) => {
             <p className={`${isMobile ? 'text-[10px] sm:text-xs' : 'text-xs'} text-gray-500`}>
               {isMobile ? 'Base: RWF' : 'Base: RWF (Rwandan Franc)'}
             </p>
+            {(() => {
+              const region = pricingRegion;
+              const mult = getRegionalMultiplier(selectedCurrency);
+              const label = region.currency_label || getCurrencyPricingLabel(selectedCurrency) || region.tier?.label;
+              if (mult !== 1 && (label || region?.continent)) {
+                return (
+                  <p className={`${isMobile ? 'text-[9px] sm:text-[10px]' : 'text-[10px]'} text-[#333B8A] mt-0.5`}>
+                    {region.country_name && region.default_currency === selectedCurrency ? `${region.country_name} · ` : ''}
+                    {label || region.continent} pricing ×{mult.toFixed(2)}
+                  </p>
+                );
+              }
+              if (region?.detected && region?.country_name) {
+                return (
+                  <p className={`${isMobile ? 'text-[9px] sm:text-[10px]' : 'text-[10px]'} text-gray-500 mt-0.5`}>
+                    Location: {region.country_name}
+                  </p>
+                );
+              }
+              return null;
+            })()}
             {lastUpdateTime && (
               <p className={`${isMobile ? 'text-[9px] sm:text-[10px]' : 'text-[10px]'} text-gray-400 mt-0.5`}>
                 Updated: {lastUpdateTime.toLocaleTimeString()}

@@ -1,5 +1,10 @@
 import { pool } from '../db.js';
-import { sendPaidReceiptEmail, sendPaymentStatusChangeEmail } from './emailService.js';
+import {
+  sendPaidReceiptEmail,
+  sendPaymentStatusChangeEmail,
+  sendOrderConfirmationEmail,
+  sendAdminOrderNotificationEmail,
+} from './emailService.js';
 
 function parseOrderItems(row) {
   if (!row?.items) return [];
@@ -16,6 +21,9 @@ function parseOrderItems(row) {
       material,
       size,
       washable,
+      convertedCurrency,
+      convertedUnitPrice,
+      convertedTotalPrice,
     ] = parts;
     return {
       id: parseInt(itemId, 10) || null,
@@ -33,6 +41,11 @@ function parseOrderItems(row) {
       material: material || '',
       size: size || '',
       washable: washable === '1' || washable === 'true',
+      converted_currency: convertedCurrency || null,
+      converted_price: convertedUnitPrice ? parseFloat(convertedUnitPrice) : null,
+      converted_unit_price: convertedUnitPrice ? parseFloat(convertedUnitPrice) : null,
+      converted_total: convertedTotalPrice ? parseFloat(convertedTotalPrice) : null,
+      converted_total_price: convertedTotalPrice ? parseFloat(convertedTotalPrice) : null,
     };
   });
 }
@@ -44,7 +57,10 @@ async function loadOrderWithItems(orderId) {
         CONCAT(oi.id, '|', oi.product_name, '|', COALESCE(oi.product_description, ''), '|',
           COALESCE(NULLIF(oi.product_image, ''), ''), '|',
           oi.quantity, '|', oi.unit_price, '|', oi.total_price, '|',
-          COALESCE(oi.material, ''), '|', COALESCE(oi.size, ''), '|', oi.washable)
+          COALESCE(oi.material, ''), '|', COALESCE(oi.size, ''), '|', oi.washable, '|',
+          COALESCE(oi.converted_currency, ''), '|',
+          COALESCE(oi.converted_unit_price, ''), '|',
+          COALESCE(oi.converted_total_price, ''))
         SEPARATOR '||'
       ) AS items
      FROM orders o
@@ -80,6 +96,55 @@ async function alreadySentPaidReceipt(orderId) {
   return rows.length > 0;
 }
 
+async function alreadySentConfirmation(orderId) {
+  const [rows] = await pool.execute(
+    `SELECT id FROM order_emails
+     WHERE order_id = ? AND email_type = 'confirmation' AND status = 'sent'
+     LIMIT 1`,
+    [orderId]
+  );
+  return rows.length > 0;
+}
+
+async function sendDeferredOrderEmails(order, items) {
+  if (await alreadySentConfirmation(order.id)) return;
+
+  const customerName = `${order.customer_first_name || ''} ${order.customer_last_name || ''}`.trim();
+  const emailBase = {
+    orderNumber: order.order_number,
+    customerName: customerName || 'Customer',
+    customerEmail: order.customer_email,
+    customerPhone: order.customer_phone || null,
+    total: parseFloat(order.total) || 0,
+    subtotal: parseFloat(order.subtotal) || 0,
+    shipping: parseFloat(order.shipping) || 0,
+    items,
+    shippingAddress: {
+      address: order.shipping_address,
+      city: order.shipping_city,
+      state: order.shipping_state,
+      country: order.shipping_country,
+      postalCode: order.shipping_postal_code,
+    },
+    selectedCurrency: order.converted_currency || order.currency || 'RWF',
+    paymentStatus: 'paid',
+    paymentMethod: order.payment_method || 'card',
+    status: order.status || 'pending',
+  };
+
+  const confirmation = await sendOrderConfirmationEmail(emailBase);
+  if (confirmation.success) {
+    await logOrderEmail(order.id, 'confirmation', 'sent');
+  } else {
+    await logOrderEmail(order.id, 'confirmation', 'failed', confirmation.error);
+  }
+
+  sendAdminOrderNotificationEmail({
+    ...emailBase,
+    paymentStatus: 'paid',
+  }).catch((err) => console.error('Admin order notification error:', err.message));
+}
+
 /**
  * Send paid receipt + payment-status email after MoMo / TouchPay success.
  */
@@ -104,6 +169,7 @@ export async function notifyOrderPaid(orderId, { previousStatus = 'pending' } = 
       orderNumber: order.order_number,
       customerName: customerName || 'Customer',
       customerEmail: order.customer_email,
+      customerPhone: order.customer_phone || null,
       total: parseFloat(order.total) || 0,
       subtotal: parseFloat(order.subtotal) || 0,
       shipping: parseFloat(order.shipping) || 0,
@@ -135,6 +201,8 @@ export async function notifyOrderPaid(orderId, { previousStatus = 'pending' } = 
         'paid'
       ).catch((err) => console.error('Payment status email error:', err.message));
     }
+
+    await sendDeferredOrderEmails(order, items);
 
     const result = await sendPaidReceiptEmail(emailPayload);
     if (result.success) {

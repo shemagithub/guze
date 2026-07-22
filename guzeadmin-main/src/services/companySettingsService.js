@@ -1,18 +1,17 @@
-const API_BASE_URL = 'https://backend.guzekustomz.com/api/company-settings';
+import { API_BASE_URL } from '../config/api';
+import { getAuthHeaders, getStoredToken } from '../utils/auth';
+
+const COMPANY_SETTINGS_BASE = `${API_BASE_URL}/company-settings`;
 
 class CompanySettingsService {
   // Get authentication headers
   static getAuthHeaders() {
-    const token = localStorage.getItem('token');
-    return {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
-    };
+    return getAuthHeaders();
   }
 
   // Public company basics (no auth required — login page, favicon, etc.)
   static async getPublicBasic() {
-    const response = await fetch(`${API_BASE_URL}/public/basic`, {
+    const response = await fetch(`${COMPANY_SETTINGS_BASE}/public/basic`, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
     });
@@ -26,7 +25,10 @@ class CompanySettingsService {
 
   // Get complete company profile (requires auth)
   static async getCompanyProfile() {
-    const response = await fetch(`${API_BASE_URL}/profile`, {
+    if (!getStoredToken()) {
+      throw new Error('Authentication required');
+    }
+    const response = await fetch(`${COMPANY_SETTINGS_BASE}/profile`, {
       method: 'GET',
       headers: this.getAuthHeaders(),
     });
@@ -41,7 +43,7 @@ class CompanySettingsService {
   // Update company settings
   static async updateCompanySettings(settings) {
     try {
-      const response = await fetch(`${API_BASE_URL}/settings`, {
+      const response = await fetch(`${COMPANY_SETTINGS_BASE}/settings`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ settings })
@@ -62,7 +64,7 @@ class CompanySettingsService {
   // Update contact information
   static async updateContactInfo(contactInfo) {
     try {
-      const response = await fetch(`${API_BASE_URL}/contact`, {
+      const response = await fetch(`${COMPANY_SETTINGS_BASE}/contact`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ contactInfo })
@@ -83,7 +85,7 @@ class CompanySettingsService {
   // Update social media links
   static async updateSocialMediaLinks(socialMedia) {
     try {
-      const response = await fetch(`${API_BASE_URL}/social-media`, {
+      const response = await fetch(`${COMPANY_SETTINGS_BASE}/social-media`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ socialMedia })
@@ -104,7 +106,7 @@ class CompanySettingsService {
   // Get team members
   static async getTeamMembers() {
     try {
-      const response = await fetch(`${API_BASE_URL}/team`, {
+      const response = await fetch(`${COMPANY_SETTINGS_BASE}/team`, {
         method: 'GET',
         headers: this.getAuthHeaders()
       });
@@ -124,7 +126,7 @@ class CompanySettingsService {
   // Add team member
   static async addTeamMember(teamMemberData) {
     try {
-      const response = await fetch(`${API_BASE_URL}/team`, {
+      const response = await fetch(`${COMPANY_SETTINGS_BASE}/team`, {
         method: 'POST',
         headers: this.getAuthHeaders(),
         body: JSON.stringify(teamMemberData)
@@ -145,7 +147,7 @@ class CompanySettingsService {
   // Update team member
   static async updateTeamMember(id, teamMemberData) {
     try {
-      const response = await fetch(`${API_BASE_URL}/team/${id}`, {
+      const response = await fetch(`${COMPANY_SETTINGS_BASE}/team/${id}`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
         body: JSON.stringify(teamMemberData)
@@ -166,7 +168,7 @@ class CompanySettingsService {
   // Delete team member
   static async deleteTeamMember(id) {
     try {
-      const response = await fetch(`${API_BASE_URL}/team/${id}`, {
+      const response = await fetch(`${COMPANY_SETTINGS_BASE}/team/${id}`, {
         method: 'DELETE',
         headers: this.getAuthHeaders()
       });
@@ -186,7 +188,7 @@ class CompanySettingsService {
   // Update company values
   static async updateCompanyValues(values) {
     try {
-      const response = await fetch(`${API_BASE_URL}/values`, {
+      const response = await fetch(`${COMPANY_SETTINGS_BASE}/values`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ values })
@@ -207,7 +209,7 @@ class CompanySettingsService {
   // Upload company logo
   static async uploadCompanyLogo(logoUrl) {
     try {
-      const response = await fetch(`${API_BASE_URL}/logo`, {
+      const response = await fetch(`${COMPANY_SETTINGS_BASE}/logo`, {
         method: 'POST',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ logoUrl })

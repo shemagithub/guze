@@ -15,6 +15,9 @@ import {
   sendPaymentStatusChangeEmail
 } from '../services/emailService.js';
 import { clearCartByUserId } from './cart.js';
+import { resolveDeliveryFee } from '../services/deliveryFeeService.js';
+import { resolveOrderPricingMultiplier, applyRegionalPrice } from '../services/pricingRegionService.js';
+import { normalizeRwandaPhone } from '../services/xentriPayService.js';
 import { v4 as uuidv4 } from 'uuid';
 
 // Generate unique order number
@@ -118,12 +121,24 @@ export async function createOrder(req, res) {
     
     // Calculate totals - handle discount if present
     // Frontend sends: subtotal (before discount), discount, shipping, and total (after discount but may not include shipping)
-    const subtotal = Number(cartData.subtotal || cartData.total || 0);
-    const shipping = Number(cartData.shipping || 0);
+    // Regional pricing from shipping country (continent / country multipliers)
+    const deliveryCountry = formFieldText(formData, 'country');
+    const orderCurrency = selectedCurrency || cartData.currency || cartData.converted_currency || 'RWF';
+    const { multiplier: pricingMultiplier } = await resolveOrderPricingMultiplier({
+      country: deliveryCountry,
+      currency: orderCurrency,
+    });
+    const baseSubtotal = Number(cartData.subtotal || cartData.total || 0);
+    const subtotal = applyRegionalPrice(baseSubtotal, pricingMultiplier);
     const discount = Number(cartData.discount || 0);
+    const adjustedDiscount = applyRegionalPrice(discount, pricingMultiplier);
+    const { fee: resolvedShipping } = await resolveDeliveryFee({
+      country: deliveryCountry,
+      subtotal,
+    });
+    const shipping = resolvedShipping;
     // Calculate total: subtotal - discount + shipping
-    // This ensures shipping is always included in the final total
-    const total = Math.max(0, subtotal - discount + shipping);
+    const total = Math.max(0, subtotal - adjustedDiscount + shipping);
     
     // Extract currency conversion data from cartData
     const currency = selectedCurrency || cartData.currency || cartData.converted_currency || 'RWF';
@@ -134,7 +149,7 @@ export async function createOrder(req, res) {
     const convertedTotal = cartData.converted_total ? Number(cartData.converted_total) : null;
     
     // Validate totals
-    if (isNaN(subtotal) || isNaN(shipping) || isNaN(discount) || isNaN(total)) {
+    if (isNaN(subtotal) || isNaN(shipping) || isNaN(adjustedDiscount) || isNaN(total)) {
       await connection.rollback();
       return res.status(400).json({
         success: false,
@@ -176,7 +191,7 @@ export async function createOrder(req, res) {
       formData.firstName,
       formData.lastName,
       formData.email,
-      formData.phone,
+      formData.phone ? normalizeRwandaPhone(formData.phone) : formData.phone,
       formData.address,
       formData.city,
       formData.state,
@@ -245,6 +260,8 @@ export async function createOrder(req, res) {
             console.warn(`⚠️ Could not fetch gallery item ${itemId}, using provided data:`, galleryError.message);
           }
         }
+        
+        itemPrice = applyRegionalPrice(itemPrice, pricingMultiplier);
         
         // Validate item data
         if (!itemName || itemPrice <= 0 || itemQuantity <= 0) {
@@ -349,6 +366,10 @@ export async function createOrder(req, res) {
       // Don't fail the order if cart clearing fails
     }
 
+    // Online card/mobile payments: emails only after XentriPay confirms success
+    const deferEmailsUntilPaid = paymentMethod === 'card' || paymentMethod === 'mobile';
+
+    if (!deferEmailsUntilPaid) {
     // Send confirmation email to customer asynchronously (don't wait for it)
     sendOrderConfirmationEmail({
         orderNumber: order.order_number,
@@ -435,6 +456,7 @@ export async function createOrder(req, res) {
       .catch(error => {
         console.error(`❌ Error sending admin notification email:`, error);
       });
+    }
 
     // If payment status is 'paid', send paid receipt email
     if (order.payment_status === 'paid') {
@@ -443,6 +465,7 @@ export async function createOrder(req, res) {
           orderNumber: order.order_number,
           customerName: `${order.customer_first_name} ${order.customer_last_name}`,
           customerEmail: order.customer_email,
+          customerPhone: order.customer_phone || null,
           total: parseFloat(order.total) || 0,
           subtotal: parseFloat(order.subtotal) || 0,
           shipping: parseFloat(order.shipping) || 0,
@@ -1407,6 +1430,7 @@ export async function updatePaymentStatus(req, res) {
           orderNumber: order.order_number,
           customerName: `${order.customer_first_name} ${order.customer_last_name}`,
           customerEmail: order.customer_email,
+          customerPhone: order.customer_phone || null,
           total: parseFloat(order.total) || 0,
           subtotal: parseFloat(order.subtotal) || 0,
           shipping: parseFloat(order.shipping) || 0,
