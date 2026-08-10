@@ -8,12 +8,14 @@ import { useState, useEffect } from "react";
 import { ExportDropdown, GuzeAddButton, GuzeSearchField, GuzeSortPanel, PanelRadioGroup, TablePaginationFooter } from "../components";
 import { exportTableData, type ExportFormat } from "../utils/exportFile";
 import { formatFrw } from "../utils/currency";
+import { useConfirmDialog } from "../hooks/useConfirmDialog";
 
 interface ProductRating {
   id: number;
   user_id: number;
   product_id: number;
   rating: number;
+  comment?: string | null;
   created_at: string;
   updated_at: string;
   product: {
@@ -40,6 +42,7 @@ const Reviews = () => {
   const [showModal, setShowModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   const API_BASE_URL = 'https://backend.guzekustomz.com/api';
 
@@ -62,6 +65,7 @@ const Reviews = () => {
         user_id: rating.user_id,
         product_id: rating.product_id,
         rating: rating.rating,
+        comment: rating.comment || null,
         created_at: rating.created_at,
         updated_at: rating.updated_at,
         product: {
@@ -87,7 +91,14 @@ const Reviews = () => {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this rating?')) return;
+    const ok = await confirm({
+      title: "Delete rating",
+      message: "Are you sure you want to delete this rating?",
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete rating",
+      variant: "danger",
+    });
+    if (!ok) return;
 
     try {
       const response = await fetch(`${API_BASE_URL}/products/ratings/${id}`, {
@@ -96,7 +107,6 @@ const Reviews = () => {
 
       if (response.ok) {
         setRatings(prev => prev.filter(rating => rating.id !== id));
-        // setSuccess('Rating deleted successfully!');
       } else {
         setError('Failed to delete rating');
       }
@@ -322,6 +332,11 @@ const Reviews = () => {
                               ({rating.rating}/5)
                             </span>
                           </div>
+                          {rating.comment && (
+                            <p className="mt-1 max-w-xs truncate text-xs text-primary/70 dark:text-secondary/80">
+                              {rating.comment}
+                            </p>
+                          )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-primary dark:text-secondary">
@@ -444,6 +459,17 @@ const Reviews = () => {
                   </div>
                 </div>
 
+                {selectedRating.comment && (
+                  <div>
+                    <label className="block text-sm font-medium text-primary dark:text-secondary mb-1">
+                      Review
+                    </label>
+                    <p className="text-primary dark:text-secondary whitespace-pre-wrap">
+                      {selectedRating.comment}
+                    </p>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-primary dark:text-secondary mb-1">
@@ -485,6 +511,7 @@ const Reviews = () => {
           </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 };

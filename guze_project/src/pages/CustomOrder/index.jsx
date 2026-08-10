@@ -4,6 +4,7 @@ import { FaArrowLeft, FaUpload, FaCheck } from 'react-icons/fa';
 import BlueSmokeLoader from '~components/BlueSmokeLoader';
 import Seo from '~components/SEO/Seo';
 import OrderProgress from '~components/OrderProgress';
+import PhoneInput from '~components/PhoneInput';
 import { useAuth } from '~contexts/AuthContext.jsx';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
@@ -467,15 +468,15 @@ const CustomOrderPage = () => {
             <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-2">
               Phone<span className="text-red-500">*</span>
             </label>
-            <input
-              type="tel"
+            <PhoneInput
               id="phone"
               name="phone"
               value={formData.phone}
               onChange={handleInputChange}
               required
-              className={inputClass('phone')}
-              placeholder="Enter your phone number"
+              variant="default"
+              error={Boolean(fieldErrors.phone)}
+              placeholder="Phone number"
             />
             {fieldErrors.phone && (
               <p className="mt-1 text-sm text-red-600">{fieldErrors.phone}</p>

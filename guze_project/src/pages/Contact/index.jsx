@@ -3,6 +3,7 @@ import { FaArrowLeft, FaWhatsapp, FaInstagram } from 'react-icons/fa';
 import LoadingScreen from '~components/LoadingScreen';
 import BlueSmokeLoader from '~components/BlueSmokeLoader';
 import Seo from '~components/SEO/Seo';
+import PhoneInput from '~components/PhoneInput';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
 const ContactPage = () => {
@@ -312,17 +313,16 @@ const ContactPage = () => {
                 transition-shadow duration-200"
                 required
               />
-              <input
-                type="tel"
+              <PhoneInput
                 name="phone"
                 value={form.phone}
                 onChange={onChange}
                 placeholder="Phone*"
-                className="w-full px-3 sm:px-4 py-2 sm:py-2.5 text-sm sm:text-base rounded-xl border border-black 
-                focus:outline-none bg-[#FEF7DD] focus:ring-1 focus:ring-[#FEF7DD]
-                shadow-[0_1px_2px_rgba(0,0,0,0.05),0_0_0_1px_rgba(0,0,0,0.1)]
-                transition-shadow duration-200"
                 required
+                variant="contact"
+                className="text-sm sm:text-base"
+                inputClassName="py-2 sm:py-2.5"
+                selectClassName="py-2 sm:py-2.5"
               />
               <textarea
                 placeholder="Notes"

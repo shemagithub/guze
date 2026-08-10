@@ -29,14 +29,17 @@ type Summary = {
 };
 
 const defaultSummary: Summary = {
-  totalRevenue: 24850.75,
-  totalOrders: 2847,
-  activeUsers: 1234,
-  conversionRate: 4.8,
-  deltas: { revenue: 18.2, orders: 12.5, users: 8.7, conversion: -2.1 },
+  totalRevenue: 0,
+  totalOrders: 0,
+  activeUsers: 0,
+  conversionRate: 0,
+  deltas: { revenue: 0, orders: 0, users: 0, conversion: 0 },
 };
 
 const formatDelta = (n: number) => `${n >= 0 ? "+" : ""}${n}%`;
+
+const monthTrendLabel = (n: number) =>
+  n < 0 ? "Decreased from last month" : "Increased from last month";
 
 const orderStatusClass = (status: string) => {
   const s = status?.toLowerCase() ?? "";
@@ -146,24 +149,27 @@ const Dashboard = () => {
           label="Total revenue"
           value={formatFrw(summary.totalRevenue)}
           trend={formatDelta(summary.deltas.revenue)}
+          trendLabel={monthTrendLabel(summary.deltas.revenue)}
         />
         <DashboardStatCard
           label="Total orders"
           value={summary.totalOrders.toLocaleString()}
           trend={formatDelta(summary.deltas.orders)}
+          trendLabel={monthTrendLabel(summary.deltas.orders)}
           icon={<HiOutlineShoppingCart className="text-lg" />}
         />
         <DashboardStatCard
           label="Active users"
           value={summary.activeUsers.toLocaleString()}
           trend={formatDelta(summary.deltas.users)}
+          trendLabel={monthTrendLabel(summary.deltas.users)}
           icon={<HiOutlineUserGroup className="text-lg" />}
         />
         <DashboardStatCard
           label="Conversion rate"
           value={`${summary.conversionRate}%`}
           trend={formatDelta(summary.deltas.conversion)}
-          trendLabel="vs last month"
+          trendLabel="Paid vs all orders"
           icon={<HiOutlineCurrencyDollar className="text-lg" />}
         />
       </div>

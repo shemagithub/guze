@@ -28,6 +28,8 @@ const EditUser = () => {
     role: roles[0].value,
     status: "active",
   });
+  const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
+  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -43,6 +45,16 @@ const EditUser = () => {
           role: u.role || roles[0].value,
           status: u.status || "active",
         });
+        const img = u.profile_image || u.profileImage || null;
+        if (img) {
+          const url =
+            String(img).startsWith("http") || String(img).startsWith("data:")
+              ? String(img)
+              : `https://backend.guzekustomz.com/api/profileImage/${img}`;
+          setExistingImageUrl(url);
+        } else {
+          setExistingImageUrl(null);
+        }
       } catch (e: any) {
         setError(e.message || "Failed to load user");
       } finally {
@@ -66,6 +78,7 @@ const EditUser = () => {
         status: inputObject.status,
       };
       if (inputObject.password) updates.password = inputObject.password;
+      if (profileImageFile) updates.profileImageFile = profileImageFile;
       await updateUser(userId, updates);
       alert("User updated");
       navigate("/users");
@@ -196,10 +209,13 @@ const EditUser = () => {
               <h3 className="text-2xl font-bold leading-7 dark:text-secondary text-primary">
                 Upload user image
               </h3>
-              <ImageUpload />
+              <ImageUpload
+                initialPreviewUrl={existingImageUrl}
+                onFileSelected={(f) => setProfileImageFile(f)}
+              />
 
               <div className="flex justify-center gap-x-2 mt-5 flex-wrap">
-                {/* Preview placeholder */}
+                {/* Preview is shown inside ImageUpload */}
               </div>
 
             </div>

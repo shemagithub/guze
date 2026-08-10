@@ -15,6 +15,7 @@ import CustomOrderPayModal, {
   formatCustomOrderAmount,
   downloadCustomOrderReceipt,
 } from '~components/CustomOrderPayModal';
+import PhoneInput from '~components/PhoneInput';
 import { isCustomOrderPaymentDue, getCustomOrderDisplayStatus } from '~utils/customOrderPayment';
 import { API_BASE_URL, IMAGE_BASE, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
@@ -359,6 +360,7 @@ const ProfilePage = () => {
         name: r.title,
         price: r.price,
         rating: r.rating,
+        comment: r.comment || null,
         image: r.frontimage ? `${IMAGE_BASE}${r.frontimage}` : null,
         updated_at: r.updated_at
       }));
@@ -1008,12 +1010,15 @@ const ProfilePage = () => {
                     className="text-base sm:text-2xl font-bold text-gray-900 bg-gray-100/80 sm:bg-transparent border border-gray-200 sm:border-b sm:border-gray-300 rounded-lg sm:rounded-none px-3 py-2 focus:border-[#FFA500] focus:bg-white outline-none transition-all"
                     placeholder="Enter email"
                   />
-                  <input
-                    type="tel"
+                  <PhoneInput
+                    name="phone"
                     value={editForm.phone}
-                    onChange={(e) => setEditForm({...editForm, phone: e.target.value})}
-                    className="text-base sm:text-2xl font-bold text-gray-900 bg-gray-100/80 sm:bg-transparent border border-gray-200 sm:border-b sm:border-gray-300 rounded-lg sm:rounded-none px-3 py-2 focus:border-[#FFA500] focus:bg-white outline-none transition-all"
+                    onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                     placeholder="Enter phone"
+                    variant="default"
+                    className="rounded-lg border-gray-200"
+                    inputClassName="text-base sm:text-lg font-bold py-2"
+                    selectClassName="py-2 text-sm"
                   />
                   <div className="flex flex-col sm:flex-row gap-3 mt-4 items-center sm:items-start justify-center sm:justify-start">
                     <button
@@ -1702,7 +1707,13 @@ const ProfilePage = () => {
                             </div>
 
                             {/* Review Content */}
-                            <div className="space-y-2" />
+                            <div className="space-y-2">
+                              {review.comment ? (
+                                <p className="text-sm text-gray-700 leading-relaxed">“{review.comment}”</p>
+                              ) : (
+                                <p className="text-sm text-gray-400 italic">Stars only — no written review</p>
+                              )}
+                            </div>
 
                             {/* Review Footer */}
                             <div className="flex items-center justify-between mt-4 pt-3 border-t">
@@ -2253,7 +2264,14 @@ const ProfilePage = () => {
                 <input value={newAddress.first_name} onChange={(e)=>setNewAddress({...newAddress, first_name:e.target.value})} className="px-3 py-2 border rounded" placeholder="First name *" />
                 <input value={newAddress.last_name} onChange={(e)=>setNewAddress({...newAddress, last_name:e.target.value})} className="px-3 py-2 border rounded" placeholder="Last name *" />
                 <input type="email" value={newAddress.email} onChange={(e)=>setNewAddress({...newAddress, email:e.target.value})} className="px-3 py-2 border rounded" placeholder="Email *" />
-                <input value={newAddress.phone} onChange={(e)=>setNewAddress({...newAddress, phone:e.target.value})} className="px-3 py-2 border rounded" placeholder="Phone *" />
+                <PhoneInput
+                  name="phone"
+                  value={newAddress.phone}
+                  onChange={(e) => setNewAddress({ ...newAddress, phone: e.target.value })}
+                  placeholder="Phone *"
+                  variant="default"
+                  required
+                />
                 <input value={newAddress.street_address} onChange={(e)=>setNewAddress({...newAddress, street_address:e.target.value})} className="px-3 py-2 border rounded md:col-span-2" placeholder="Street address *" />
                 <input value={newAddress.street_address2} onChange={(e)=>setNewAddress({...newAddress, street_address2:e.target.value})} className="px-3 py-2 border rounded md:col-span-2" placeholder="Street address line 2" />
                 <select value={newAddress.country} onChange={(e)=>setNewAddress({...newAddress, country:e.target.value})} className="px-3 py-2 border rounded">

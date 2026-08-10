@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GuzeAddButton } from '../components';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 const API = 'https://backend.guzekustomz.com/api/hero';
 
@@ -22,6 +23,7 @@ export default function Hero() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [imageTitle, setImageTitle] = useState('');
+  const { confirm, confirmDialog } = useConfirmDialog();
   const fileInputRefs = [
     useRef<HTMLInputElement | null>(null),
     useRef<HTMLInputElement | null>(null),
@@ -128,7 +130,14 @@ export default function Hero() {
   const onDelete = async (id: number) => {
     const token = localStorage.getItem('token');
     if (!token) { alert('Please log in'); return; }
-    if (!confirm('Delete this hero item?')) return;
+    const ok = await confirm({
+      title: "Delete hero item",
+      message: "Are you sure you want to delete this hero item?",
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete hero",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`${API}/${id}`, {
         method: 'DELETE',
@@ -144,6 +153,7 @@ export default function Hero() {
   };
 
   return (
+    <>
     <div className="p-4 sm:p-6">
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl sm:text-2xl font-bold">Hero Sections</h1>
@@ -228,6 +238,8 @@ export default function Hero() {
         </div>
       )}
     </div>
+    {confirmDialog}
+    </>
   );
 }
 

@@ -85,6 +85,9 @@
             ],
             "~CustomOrderPayment/*": [
                 "src/pages/CustomOrderPayment/*"
+            ],
+            "~HeroReviews/*": [
+                "src/components/HeroReviews/*"
             ]
         }
     }

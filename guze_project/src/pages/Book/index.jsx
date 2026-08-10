@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '~contexts/AuthContext.jsx';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 import Seo from '~components/SEO/Seo';
+import PhoneInput from '~components/PhoneInput';
 
 const BookingPage = () => {
   const location = useLocation();
@@ -547,14 +548,17 @@ const BookingPage = () => {
               </div>
 
               <div className="md:col-span-2">
-                <input 
-                  type="tel"
-                  placeholder={loadingUserData ? 'Loading...' : 'Phone Number*'}
-                  className="w-full p-3 border h-12 border-black rounded-lg bg-[#FEF7DD] disabled:opacity-50"
+                <PhoneInput
+                  name="phone"
+                  placeholder={loadingUserData ? 'Loading...' : 'Phone number*'}
                   value={formData.phone}
-                  onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   disabled={loadingUserData}
                   required
+                  variant="cream"
+                  className="h-12"
+                  inputClassName="h-12 py-0"
+                  selectClassName="h-12 py-0"
                 />
               </div>
 

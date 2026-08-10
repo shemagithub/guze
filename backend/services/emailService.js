@@ -7,6 +7,7 @@ import {
   getSmtpConfig,
   MAIL_FROM,
 } from './mailConfig.js';
+import * as mailConfig from './mailConfig.js';
 import { generateReceiptPdf, generateCustomOrderReceiptPdf } from './receiptPdfService.js';
 
 const emailConfig = getSmtpConfig();
@@ -16,6 +17,17 @@ const transporter = nodemailer.createTransport(emailConfig);
 
 function mailFrom(displayName = 'Guze Kustomz') {
   return getMailFromHeader(displayName);
+}
+
+/** Company notification inbox(es): support + guzekustomz@gmail.com */
+function adminNotifyTo() {
+  if (typeof mailConfig.getAdminNotificationEmails === 'function') {
+    return mailConfig.getAdminNotificationEmails();
+  }
+  // Fallback if an older mailConfig.js is deployed without the helper
+  const company = 'guzekustomz@gmail.com';
+  const admin = CONFIG_ADMIN_EMAIL || MAIL_FROM || 'support@guzekustomz.com';
+  return [...new Set([admin, company].map((e) => String(e).trim().toLowerCase()).filter(Boolean))].join(', ');
 }
 
 // ==================== Currency Conversion Utilities ====================
@@ -1089,11 +1101,10 @@ export async function sendBookingStatusChangeEmail(booking, oldStatus, newStatus
 export async function sendAdminBookingNotificationEmail(booking) {
   try {
     const { first_name, last_name, email, phone, service, booking_date, booking_time, number_of_people, session, notes } = booking;
-    const adminEmail = CONFIG_ADMIN_EMAIL;
     
     const mailOptions = {
       from: mailFrom('Guze Booking System'),
-      to: adminEmail,
+      to: adminNotifyTo(),
       subject: `New Booking Received - ${service}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
@@ -1208,11 +1219,10 @@ export async function sendAdminOrderNotificationEmail(orderData) {
       status,
       paymentStatus
     } = orderData;
-    const adminEmail = CONFIG_ADMIN_EMAIL;
     
     const mailOptions = {
       from: mailFrom('Guze Order System'),
-      to: adminEmail,
+      to: adminNotifyTo(),
       subject: `New Order Received - ${orderNumber}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
@@ -1705,7 +1715,7 @@ export async function sendCustomOrderStatusChangeEmail(orderData, oldStatus, new
   }
 }
 
-const ADMIN_EMAIL = CONFIG_ADMIN_EMAIL;
+
 
 // Send custom order confirmation email
 export async function sendCustomOrderConfirmationEmail(orderData) {
@@ -1830,7 +1840,7 @@ export async function sendCustomOrderAdminNotificationEmail(orderData) {
 
     const mailOptions = {
       from: mailFrom(),
-      to: ADMIN_EMAIL,
+      to: adminNotifyTo(),
       subject: `New Custom Order Received - #${id}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 650px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
@@ -1902,7 +1912,6 @@ export async function sendReturnRequestAdminNotification(returnData) {
       created_at
     } = returnData;
 
-    const adminEmail = CONFIG_ADMIN_EMAIL;
     const formattedDate = new Date(created_at || Date.now()).toLocaleString('en-US', {
       year: 'numeric',
       month: 'long',
@@ -1913,7 +1922,7 @@ export async function sendReturnRequestAdminNotification(returnData) {
 
     const mailOptions = {
       from: mailFrom('Guze Returns System'),
-      to: adminEmail,
+      to: adminNotifyTo(),
       subject: `New Return Request - ${order_number ? `Order ${order_number}` : `Return #${id}`}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">

@@ -16,6 +16,10 @@ export interface WalletInfo {
 export interface PaymentTransaction {
   id: number;
   order_id?: number | null;
+  custom_order_id?: number | null;
+  custom_order_ref?: number | null;
+  order_source?: 'store' | 'custom' | 'other' | string;
+  display_reference?: string | null;
   type: 'collection' | 'payout';
   provider: string;
   customer_reference?: string;

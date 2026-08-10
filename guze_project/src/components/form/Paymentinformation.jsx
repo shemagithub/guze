@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { listAddresses } from '~api/userService.js';
 import { useAuth } from '~contexts/AuthContext';
 import { navigateToCheckout } from '~utils/checkoutAuth';
+import PhoneInput from '~components/PhoneInput';
 
 export const countries = [
   { code: 'AF', name: 'Afghanistan', flag: '🇦🇫' },
@@ -415,15 +416,17 @@ const Paymentinformation = ({ onSubmit, onCountryChange, cartData, fromCart }) =
               </div>
 
               <div className="md:col-span-2 max-w-3xl">
-                <input 
-                  type="tel"
-                name="phone"
-                value={formData.phone}
-                onChange={handleInputChange}
-                  placeholder='Phone*'
+                <PhoneInput
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleInputChange}
+                  placeholder="Phone*"
                   disabled={fieldsDisabled}
-                  className="w-full h-12 lg:h-14 p-3 lg:p-4 text-sm lg:text-base border border-black rounded-lg bg-[#FEF7DD] disabled:opacity-70"
                   required
+                  variant="cream"
+                  className="h-12 lg:h-14"
+                  inputClassName="h-12 lg:h-14 py-0 text-sm lg:text-base"
+                  selectClassName="h-12 lg:h-14 py-0 text-sm lg:text-base"
                 />
               </div>
 

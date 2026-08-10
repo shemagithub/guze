@@ -4,6 +4,7 @@ import { HiOutlineGlobeAlt } from 'react-icons/hi2';
 import { GuzeAddButton, GuzeSearchField, TablePaginationFooter } from '../components';
 import { useClientPagination } from '../hooks/useClientPagination';
 import { API_BASE_URL } from '../config/api';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 interface PricingRegion {
   id: number;
@@ -46,6 +47,7 @@ const PricingRegions = () => {
   const [editingRegion, setEditingRegion] = useState<PricingRegion | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [formData, setFormData] = useState(emptyForm);
 
   const fetchRegions = async () => {
@@ -145,8 +147,23 @@ const PricingRegions = () => {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this pricing region?')) return;
+  const handleDelete = async (id: number, label?: string) => {
+    const ok = await confirm({
+      title: "Delete pricing region",
+      message: (
+        <>
+          Are you sure you want to delete{" "}
+          <span className="font-semibold text-primary dark:text-secondary">
+            {label || `region #${id}`}
+          </span>
+          ?
+        </>
+      ),
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete region",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       const response = await fetch(`${API_BASE_URL}/pricing-regions/${id}`, { method: 'DELETE' });
       const data = await response.json();
@@ -250,7 +267,7 @@ const PricingRegions = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDelete(region.id)}
+                        onClick={() => handleDelete(region.id, region.label || region.country_name || region.continent)}
                         className="rounded p-1 text-red-600 hover:bg-red-50"
                         aria-label="Delete"
                       >
@@ -387,6 +404,7 @@ const PricingRegions = () => {
           </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 };

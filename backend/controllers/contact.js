@@ -1,6 +1,20 @@
 import { pool } from '../index.js';
 import nodemailer from 'nodemailer';
-import { getMailFromHeader, getSmtpConfig } from '../services/mailConfig.js';
+import {
+  ADMIN_EMAIL,
+  getMailFromHeader,
+  getSmtpConfig,
+} from '../services/mailConfig.js';
+import * as mailConfig from '../services/mailConfig.js';
+
+function adminNotifyTo() {
+  if (typeof mailConfig.getAdminNotificationEmails === 'function') {
+    return mailConfig.getAdminNotificationEmails();
+  }
+  const company = 'guzekustomz@gmail.com';
+  const admin = ADMIN_EMAIL || 'support@guzekustomz.com';
+  return [...new Set([admin, company].map((e) => String(e).trim().toLowerCase()).filter(Boolean))].join(', ');
+}
 
 async function sendContactEmail(to, subject, html) {
   try {
@@ -166,6 +180,24 @@ export async function createContact(req, res) {
       console.log(`✅ Contact confirmation email sent successfully to: ${email}`);
     }).catch((err) => {
       console.error(`❌ Failed to send contact confirmation email to ${email}:`, err.message);
+    });
+
+    // Also notify company inboxes (support + guzekustomz@gmail.com)
+    const adminSubject = `New Contact Message — ${fullName || email}`;
+    const adminHtml = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
+        <h2 style="color: #2c2c6c; margin-top: 0;">New contact form submission</h2>
+        <p><strong>Name:</strong> ${fullName || '-'}</p>
+        <p><strong>Email:</strong> <a href="mailto:${email}">${email}</a></p>
+        <p><strong>Phone:</strong> ${phone || 'Not provided'}</p>
+        ${notes ? `<p><strong>Message:</strong></p><div style="background:#f5f5f5;padding:12px;border-radius:6px;white-space:pre-wrap;">${String(notes).replace(/</g,'&lt;')}</div>` : '<p><em>No message body</em></p>'}
+      </div>
+    `;
+    const adminTo = adminNotifyTo();
+    sendContactEmail(adminTo, adminSubject, adminHtml).then(() => {
+      console.log(`✅ Contact admin notification sent to: ${adminTo}`);
+    }).catch((err) => {
+      console.error(`❌ Failed to send contact admin notification:`, err.message);
     });
 
     res.status(201).json({

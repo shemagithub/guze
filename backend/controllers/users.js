@@ -105,9 +105,10 @@ export async function createUser(req, res) {
   try {
     const { name, email, phone, password, role, status } = req.body;
     const profileImage = req.file ? req.file.filename : null;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
     
     // Validation
-    if (!name || !email || !password) {
+    if (!name || !normalizedEmail || !password) {
       return res.status(400).json({ 
         error: 'Name, email, and password are required fields.' 
       });
@@ -115,7 +116,7 @@ export async function createUser(req, res) {
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(normalizedEmail)) {
       return res.status(400).json({ 
         error: 'Please provide a valid email address.' 
       });
@@ -123,47 +124,105 @@ export async function createUser(req, res) {
 
     // Check if email already exists
     const [existingUsers] = await pool.query(
-      'SELECT id FROM users WHERE email = ?',
-      [email]
+      'SELECT id, email_verified FROM users WHERE LOWER(email) = ?',
+      [normalizedEmail]
     );
 
     if (existingUsers.length > 0) {
+      if (!existingUsers[0].email_verified) {
+        return res.status(409).json({
+          error: 'An account with this email already exists but is not verified. Please sign in to continue verification.',
+          needsVerification: true,
+          email: normalizedEmail,
+        });
+      }
       return res.status(409).json({ 
         error: 'Email already exists. Please use a different email address.' 
       });
     }
 
-    // Set default values for optional fields
-    const userRole = role || 'user';
-    const userStatus = status || 'active';
-    
-    // Generate verification code
-    const verificationCode = generateVerificationCode();
-    const verificationExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-    const [result] = await pool.query(
-      'INSERT INTO users (name, email, phone, password, role, status, profile_image, verification_code, verification_code_expires_at, email_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [name, email, phone, password, userRole, userStatus, profileImage, verificationCode, verificationExpires, false]
-    );
-
-    // Send verification email
-    const emailResult = await sendVerificationEmail(email, verificationCode, name);
-    
-    if (!emailResult.success) {
-      console.error('Failed to send verification email:', emailResult.error);
-      // Continue with user creation even if email fails
+    // Admin-created accounts skip email verification; public signups must verify
+    let createdByAdmin = false;
+    try {
+      const token = extractBearerToken(req);
+      if (token) {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+        const adminId = decoded.userId || decoded.id;
+        if (adminId) {
+          const [admins] = await pool.query(
+            'SELECT id, role FROM users WHERE id = ? LIMIT 1',
+            [adminId]
+          );
+          const adminRole = String(admins[0]?.role || '').toLowerCase();
+          createdByAdmin = adminRole === 'admin' || adminRole === 'staff';
+        }
+      }
+    } catch {
+      createdByAdmin = false;
     }
 
-    // Get the created user (without password and verification code)
+    const userRole = role || 'user';
+    const userStatus = status || 'active';
+
+    if (createdByAdmin) {
+      const [result] = await pool.query(
+        `INSERT INTO users
+          (name, email, phone, password, role, status, profile_image, verification_code, verification_code_expires_at, email_verified, email_verified_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, TRUE, NOW())`,
+        [name.trim(), normalizedEmail, phone || null, password, userRole, userStatus, profileImage]
+      );
+
+      const [newUser] = await pool.query(
+        'SELECT id, name, email, phone, role, status, profile_image, email_verified, created_at, updated_at FROM users WHERE id = ?',
+        [result.insertId]
+      );
+
+      return res.status(201).json({
+        message: 'User created successfully. They can log in immediately without email verification.',
+        user: newUser[0],
+        emailSent: false,
+        needsVerification: false,
+      });
+    }
+
+    // Public storefront signup — require email verification
+    const verificationCode = generateVerificationCode();
+    const verificationExpires = new Date(Date.now() + 10 * 60 * 1000);
+
+    const [result] = await pool.query(
+      `INSERT INTO users
+        (name, email, phone, password, role, status, profile_image, verification_code, verification_code_expires_at, email_verified, email_verified_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, NULL)`,
+      [
+        name.trim(),
+        normalizedEmail,
+        phone || null,
+        password,
+        'user',
+        userStatus,
+        profileImage,
+        verificationCode,
+        verificationExpires,
+      ]
+    );
+
+    const emailResult = await sendVerificationEmail(normalizedEmail, verificationCode, name.trim());
+    if (!emailResult.success) {
+      console.error('Failed to send verification email:', emailResult.error);
+    }
+
     const [newUser] = await pool.query(
       'SELECT id, name, email, phone, role, status, profile_image, email_verified, created_at, updated_at FROM users WHERE id = ?',
       [result.insertId]
     );
 
     res.status(201).json({
-      message: 'User created successfully. Please check your email for verification code.',
+      message: emailResult.success
+        ? 'Account created. Please check your email for the verification code.'
+        : 'Account created, but we could not send the verification email. Use Resend on the verification page.',
       user: newUser[0],
-      emailSent: emailResult.success
+      emailSent: Boolean(emailResult.success),
+      needsVerification: true,
     });
 
   } catch (err) {
@@ -174,7 +233,10 @@ export async function createUser(req, res) {
 
 export async function verifyEmail(req, res) {
   try {
-    const { email, verificationCode } = req.body;
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const verificationCode = String(req.body?.verificationCode || req.body?.code || '')
+      .trim()
+      .replace(/\D/g, '');
 
     if (!email || !verificationCode) {
       return res.status(400).json({
@@ -182,42 +244,65 @@ export async function verifyEmail(req, res) {
       });
     }
 
-    // Find user with the verification code
+    if (verificationCode.length !== 6) {
+      return res.status(400).json({
+        error: 'Please enter the 6-digit verification code from your email.',
+      });
+    }
+
     const [users] = await pool.query(
-      'SELECT id, name, email, verification_code, verification_code_expires_at, email_verified FROM users WHERE email = ? AND verification_code = ?',
-      [email, verificationCode]
+      'SELECT id, name, email, verification_code, verification_code_expires_at, email_verified FROM users WHERE LOWER(email) = ? LIMIT 1',
+      [email]
     );
 
     if (users.length === 0) {
       return res.status(400).json({
-        error: 'Invalid email or verification code.'
+        error: 'No account found for this email. Please register first.',
       });
     }
 
     const user = users[0];
 
-    // Check if already verified
     if (user.email_verified) {
-      return res.status(400).json({
-        error: 'Email is already verified.'
+      return res.status(200).json({
+        message: 'Email is already verified. You can sign in.',
+        alreadyVerified: true,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          email_verified: true,
+        },
       });
     }
 
-    // Check if verification code is expired
+    if (!user.verification_code) {
+      return res.status(400).json({
+        error: 'No verification code is active. Please request a new code.',
+        canResend: true,
+      });
+    }
+
     if (new Date() > new Date(user.verification_code_expires_at)) {
       return res.status(400).json({
-        error: 'Verification code has expired. Please request a new one.'
+        error: 'Verification code has expired. Please request a new one.',
+        canResend: true,
       });
     }
 
-    // Verify the email
+    if (String(user.verification_code).trim() !== verificationCode) {
+      return res.status(400).json({
+        error: 'Invalid verification code. Check your email and try again.',
+      });
+    }
+
     await pool.query(
       'UPDATE users SET email_verified = TRUE, email_verified_at = NOW(), verification_code = NULL, verification_code_expires_at = NULL WHERE id = ?',
       [user.id]
     );
 
     res.json({
-      message: 'Email verified successfully!',
+      message: 'Email verified successfully! You can now sign in.',
       user: {
         id: user.id,
         name: user.name,
@@ -234,7 +319,7 @@ export async function verifyEmail(req, res) {
 
 export async function resendVerificationCode(req, res) {
   try {
-    const { email } = req.body;
+    const email = String(req.body?.email || '').trim().toLowerCase();
 
     if (!email) {
       return res.status(400).json({
@@ -242,9 +327,8 @@ export async function resendVerificationCode(req, res) {
       });
     }
 
-    // Find user
     const [users] = await pool.query(
-      'SELECT id, name, email, email_verified FROM users WHERE email = ?',
+      'SELECT id, name, email, email_verified FROM users WHERE LOWER(email) = ? LIMIT 1',
       [email]
     );
 
@@ -256,24 +340,21 @@ export async function resendVerificationCode(req, res) {
 
     const user = users[0];
 
-    // Check if already verified
     if (user.email_verified) {
       return res.status(400).json({
-        error: 'Email is already verified.'
+        error: 'Email is already verified. You can sign in.',
+        alreadyVerified: true,
       });
     }
 
-    // Generate new verification code
     const verificationCode = generateVerificationCode();
-    const verificationExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const verificationExpires = new Date(Date.now() + 10 * 60 * 1000);
 
-    // Update user with new verification code
     await pool.query(
       'UPDATE users SET verification_code = ?, verification_code_expires_at = ? WHERE id = ?',
       [verificationCode, verificationExpires, user.id]
     );
 
-    // Send new verification email
     const emailResult = await sendVerificationEmail(email, verificationCode, user.name);
 
     if (!emailResult.success) {

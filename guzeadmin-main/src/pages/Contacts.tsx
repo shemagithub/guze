@@ -2,6 +2,7 @@ import { HiOutlinePhone, HiOutlineUser, HiOutlineTrash, HiOutlineEye, HiOutlineP
 import { useState, useEffect } from "react";
 import { TablePaginationFooter } from "../components";
 import { useClientPagination } from "../hooks/useClientPagination";
+import { useConfirmDialog } from "../hooks/useConfirmDialog";
 
 interface Contact {
   id: number;
@@ -22,6 +23,7 @@ const Contacts = () => {
   const [error, setError] = useState('');
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const { confirm, confirmDialog } = useConfirmDialog();
   
 
   const {
@@ -59,8 +61,23 @@ const Contacts = () => {
   };
 
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this contact?')) return;
+  const handleDelete = async (id: number, label?: string) => {
+    const ok = await confirm({
+      title: "Delete contact",
+      message: (
+        <>
+          Are you sure you want to delete{" "}
+          <span className="font-semibold text-primary dark:text-secondary">
+            {label || `contact #${id}`}
+          </span>
+          ?
+        </>
+      ),
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete contact",
+      variant: "danger",
+    });
+    if (!ok) return;
 
     try {
       const response = await fetch(`${API_BASE_URL}/contact/${id}`, {
@@ -206,7 +223,7 @@ const Contacts = () => {
                               <HiOutlineEye className="text-lg" />
                             </button>
                             <button
-                              onClick={() => handleDelete(contact.id)}
+                              onClick={() => handleDelete(contact.id, `${contact.first_name} ${contact.last_name}`)}
                               className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
                               title="Delete Contact"
                             >
@@ -325,7 +342,7 @@ const Contacts = () => {
                 </button>
                 <button
                   onClick={() => {
-                    handleDelete(selectedContact.id);
+                    handleDelete(selectedContact.id, `${selectedContact.first_name} ${selectedContact.last_name}`);
                     setShowModal(false);
                   }}
                   className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors"
@@ -337,6 +354,7 @@ const Contacts = () => {
       </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 };

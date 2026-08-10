@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { formatFrw } from '~components/CurrencySelector';
+import PhoneInput from '~components/PhoneInput';
 
 const PurchaseForm = ({ artwork, onSubmit }) => {
   const [formData, setFormData] = useState({
@@ -70,15 +71,16 @@ const PurchaseForm = ({ artwork, onSubmit }) => {
         required
       />
 
-      <input
-        type="tel"
+      <PhoneInput
         name="phone"
         placeholder="Phone*"
         value={formData.phone}
         onChange={handleInputChange}
-        className="w-full h-12 px-4 border border-gray-300 rounded-lg bg-[#FEF7DD]
-          focus:outline-none focus:border-[#ffb400]"
         required
+        variant="cream"
+        className="h-12 border-gray-300"
+        inputClassName="h-12 py-0"
+        selectClassName="h-12 py-0"
       />
 
       <h3 className="text-xl font-bold">Billing Address</h3>

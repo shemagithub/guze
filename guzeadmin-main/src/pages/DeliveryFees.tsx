@@ -5,6 +5,7 @@ import { GuzeAddButton, GuzeSearchField, TablePaginationFooter } from '../compon
 import { formatFrw } from '../utils/currency';
 import { useClientPagination } from '../hooks/useClientPagination';
 import { API_BASE_URL } from '../config/api';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 interface DeliveryFee {
   id: number;
@@ -36,6 +37,7 @@ const DeliveryFees = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState(emptyForm);
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   const fetchFees = async () => {
     try {
@@ -140,8 +142,23 @@ const DeliveryFees = () => {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this delivery fee rule?')) return;
+  const handleDelete = async (id: number, label?: string) => {
+    const ok = await confirm({
+      title: "Delete delivery fee",
+      message: (
+        <>
+          Are you sure you want to delete the delivery fee rule for{" "}
+          <span className="font-semibold text-primary dark:text-secondary">
+            {label || `#${id}`}
+          </span>
+          ?
+        </>
+      ),
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete rule",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       const response = await fetch(`${API_BASE_URL}/delivery-fees/${id}`, { method: 'DELETE' });
       const data = await response.json();
@@ -247,7 +264,7 @@ const DeliveryFees = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(fee.id)}
+                          onClick={() => handleDelete(fee.id, fee.country_name)}
                           className="rounded-lg p-2 text-red-600 hover:bg-red-50"
                           title="Delete"
                         >
@@ -383,6 +400,7 @@ const DeliveryFees = () => {
           </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 };

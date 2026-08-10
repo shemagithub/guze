@@ -4,6 +4,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { FaArrowLeft, FaEye, FaEyeSlash, FaCamera, FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
 import Logo from '~assets/img/img-guze-menu-logo.png';
 import { createUser, loginUser, sendVerificationCode, verifyCode, requestPasswordReset, resetPassword, verifyPasswordResetToken } from '~api/userService.js';
+import PhoneInput from '~components/PhoneInput';
 import { useAuth } from '~contexts/AuthContext';
 import { syncGuestDataToServer } from '~utils/guestStorage';
 import { getPostLoginNavigation } from '~utils/postLoginNavigation';
@@ -156,7 +157,7 @@ const LoginPage = () => {
         errors.email = 'Please enter a valid email address';
       }
       if (!formData.phone.trim()) errors.phone = 'Phone number is required';
-      else if (!/^[\+]?[1-9][\d]{0,15}$/.test(formData.phone.replace(/\s/g, ''))) {
+      else if (!/^\+?[1-9]\d{7,15}$/.test(formData.phone.replace(/[\s-]/g, ''))) {
         errors.phone = 'Please enter a valid phone number';
       }
       if (!formData.password) errors.password = 'Password is required';
@@ -210,33 +211,32 @@ const LoginPage = () => {
 
     try {
       const response = await loginUser(formData.email, formData.password);
-      
-      // Check if user needs email verification
-      if (response.needsVerification) {
-        setError('Please verify your email before logging in.');
-        // Optionally redirect to verification page
-        setTimeout(() => {
-          navigate('/verification', { 
-            state: { email: formData.email } 
-          });
-        }, 2000);
-        return;
-      }
-      
-      // Use the auth context to login
+
       login(response.user, response.token);
 
       await syncGuestDataToServer(API_BASE_URL, response.token);
-      
-      // Show success message
+
       setSuccess('Login successful! Redirecting...');
-      
-      // Redirect to the intended page or home
+
       const target = getPostLoginNavigation(location.state);
       setTimeout(() => {
         navigate(target.pathname, { replace: true, state: target.state });
       }, 1000);
     } catch (error) {
+      if (error?.needsVerification) {
+        setError('Please verify your email before signing in. Redirecting…');
+        setTimeout(() => {
+          navigate('/verification', {
+            replace: true,
+            state: {
+              email: error.email || formData.email.trim().toLowerCase(),
+              fromLogin: true,
+              message: 'Enter the verification code we sent to your email to activate your account.',
+            },
+          });
+        }, 600);
+        return;
+      }
       setError(error.message || 'Login failed. Please check your credentials.');
     } finally {
       setIsLoading(false);
@@ -253,24 +253,48 @@ const LoginPage = () => {
     try {
       const userData = {
         name: formData.name.trim(),
-        email: formData.email.trim(),
+        email: formData.email.trim().toLowerCase(),
         phone: formData.phone.trim(),
         password: formData.password,
         profilePicture: profilePicture
       };
 
       const response = await createUser(userData);
-      
-      // Show success message
-      setSuccess('Account created successfully! Redirecting to verification...');
-      
-      // Redirect to verification page after a short delay
+
+      setSuccess(
+        response.emailSent
+          ? 'Account created! Check your email for the verification code…'
+          : 'Account created! Continue on the verification page…'
+      );
+
       setTimeout(() => {
-        navigate('/verification', { 
-          state: { email: formData.email } 
+        navigate('/verification', {
+          replace: true,
+          state: {
+            email: userData.email,
+            fromRegister: true,
+            emailSent: Boolean(response.emailSent),
+            message: response.emailSent
+              ? 'We sent a 6-digit code to your email. Enter it below to activate your account.'
+              : 'Enter the code from your email, or tap Resend if you did not receive one.',
+          },
         });
-      }, 1500);
+      }, 900);
     } catch (error) {
+      if (error?.needsVerification) {
+        setError(error.message || 'Please verify your existing account.');
+        setTimeout(() => {
+          navigate('/verification', {
+            replace: true,
+            state: {
+              email: error.email || formData.email.trim().toLowerCase(),
+              fromLogin: true,
+              message: 'This email is registered but not verified yet. Enter or resend your code.',
+            },
+          });
+        }, 600);
+        return;
+      }
       setError(error.message || 'Failed to create account. Please try again.');
     } finally {
       setIsLoading(false);
@@ -605,19 +629,16 @@ const LoginPage = () => {
 
             {/* Phone Field */}
             <div>
-              <input
-                type="tel"
+              <PhoneInput
                 name="phone"
-                placeholder="Phone Number*"
+                placeholder="Phone number*"
                 value={formData.phone}
                 onChange={handleInputChange}
-                className={`w-full px-6 py-4 text-lg rounded-xl border focus:outline-none focus:ring-2
-                  bg-transparent text-gray-800 placeholder-gray-500 transition-all ${
-                  validationErrors.phone 
-                    ? 'border-red-300 focus:ring-red-500' 
-                    : 'border-gray-300 focus:ring-[#FFA500]'
-                  }`}
+                variant="login"
+                error={Boolean(validationErrors.phone)}
                 required
+                inputClassName="text-lg py-4"
+                selectClassName="py-4 text-base"
               />
               {validationErrors.phone && (
                 <p className="text-red-500 text-sm mt-1">{validationErrors.phone}</p>

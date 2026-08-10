@@ -32,6 +32,30 @@ export const MAIL_FROM =
 export const ADMIN_EMAIL =
   process.env.ADMIN_EMAIL || process.env.EMAIL_USER || DEFAULT_EMAIL;
 
+/** Always CC company inbox on admin/ops notifications */
+export const COMPANY_NOTIFY_EMAIL = 'guzekustomz@gmail.com';
+
+/**
+ * Recipients for company notification emails (orders, bookings, custom orders, returns, contacts).
+ * Includes ADMIN_EMAIL + guzekustomz@gmail.com, plus optional ADMIN_NOTIFY_EMAILS (comma-separated).
+ */
+export function getAdminNotificationEmails() {
+  const extras = String(process.env.ADMIN_NOTIFY_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  const list = [
+    ADMIN_EMAIL,
+    COMPANY_NOTIFY_EMAIL,
+    ...extras,
+  ]
+    .map((e) => String(e || '').trim().toLowerCase())
+    .filter(Boolean);
+
+  return [...new Set(list)].join(', ');
+}
+
 export function getMailFromHeader(displayName = 'Guze Kustomz') {
   return `"${displayName}" <${MAIL_FROM}>`;
 }

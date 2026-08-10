@@ -321,43 +321,91 @@ export async function getProductsByPriceRange(req, res) {
 } 
 
 // Ratings
+async function ensureProductRatingsTable() {
+  await pool.query(
+    `CREATE TABLE IF NOT EXISTS product_ratings (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      product_id INT NOT NULL,
+      rating TINYINT NOT NULL,
+      comment TEXT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uniq_user_product (user_id, product_id),
+      INDEX idx_product_id (product_id),
+      CONSTRAINT fk_rating_user FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+      CONSTRAINT fk_rating_product FOREIGN KEY (product_id) REFERENCES products(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`
+  );
+
+  // Existing installs created the table without comment — add it safely
+  try {
+    const [cols] = await pool.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'product_ratings'
+         AND COLUMN_NAME = 'comment'`
+    );
+    if (!cols.length) {
+      await pool.query(
+        'ALTER TABLE product_ratings ADD COLUMN comment TEXT NULL AFTER rating'
+      );
+    }
+  } catch (e) {
+    if (e.code !== 'ER_DUP_FIELDNAME') {
+      console.warn('product_ratings comment migration:', e.message);
+    }
+  }
+}
+
+function sanitizeReviewComment(raw) {
+  const text = String(raw || '')
+    .replace(/<[^>]*>/g, '')
+    .trim()
+    .slice(0, 600);
+  return text || null;
+}
+
+function firstPublicName(full) {
+  const n = String(full || '').trim();
+  if (!n) return 'Guze customer';
+  const parts = n.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} ${parts[1][0]}.`;
+}
+
 export async function addProductRating(req, res) {
   try {
     const { id } = req.params; // product id
-    const { rating } = req.body || {};
+    const { rating, comment } = req.body || {};
     if (!id) return res.status(400).json({ error: 'Product id is required.' });
     const value = Math.max(1, Math.min(5, parseInt(rating, 10) || 0));
     if (!value) return res.status(400).json({ error: 'Valid rating (1-5) is required.' });
 
-    // Require authentication for rating to avoid duplicates
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
 
-    await pool.query(
-      `CREATE TABLE IF NOT EXISTS product_ratings (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        product_id INT NOT NULL,
-        rating TINYINT NOT NULL,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY uniq_user_product (user_id, product_id),
-        INDEX idx_product_id (product_id),
-        CONSTRAINT fk_rating_user FOREIGN KEY (user_id) REFERENCES users(id)
-          ON DELETE CASCADE ON UPDATE CASCADE,
-        CONSTRAINT fk_rating_product FOREIGN KEY (product_id) REFERENCES products(id)
-          ON DELETE CASCADE ON UPDATE CASCADE
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`
-    );
+    const reviewComment = sanitizeReviewComment(comment);
+    await ensureProductRatingsTable();
 
     await pool.query(
-      `INSERT INTO product_ratings (user_id, product_id, rating)
-       VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE rating = VALUES(rating), updated_at = CURRENT_TIMESTAMP`,
-      [userId, id, value]
+      `INSERT INTO product_ratings (user_id, product_id, rating, comment)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         rating = VALUES(rating),
+         comment = COALESCE(VALUES(comment), comment),
+         updated_at = CURRENT_TIMESTAMP`,
+      [userId, id, value, reviewComment]
     );
 
-    res.status(201).json({ message: 'Rating saved', productId: Number(id), rating: value });
+    res.status(201).json({
+      message: 'Rating saved',
+      productId: Number(id),
+      rating: value,
+      comment: reviewComment,
+    });
   } catch (err) {
     console.error('Error adding product rating:', err);
     res.status(500).json({ error: 'Failed to save rating.' });
@@ -369,22 +417,7 @@ export async function getProductAverageRating(req, res) {
     const { id } = req.params;
     if (!id) return res.status(400).json({ error: 'Product id is required.' });
 
-    await pool.query(
-      `CREATE TABLE IF NOT EXISTS product_ratings (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        product_id INT NOT NULL,
-        rating TINYINT NOT NULL,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY uniq_user_product (user_id, product_id),
-        INDEX idx_product_id (product_id),
-        CONSTRAINT fk_rating_user FOREIGN KEY (user_id) REFERENCES users(id)
-          ON DELETE CASCADE ON UPDATE CASCADE,
-        CONSTRAINT fk_rating_product FOREIGN KEY (product_id) REFERENCES products(id)
-          ON DELETE CASCADE ON UPDATE CASCADE
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`
-    );
+    await ensureProductRatingsTable();
 
     const [rows] = await pool.query(
       `SELECT AVG(rating) AS average, COUNT(*) AS count FROM product_ratings WHERE product_id = ?`,
@@ -404,25 +437,10 @@ export async function listUserRatings(req, res) {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
 
-    await pool.query(
-      `CREATE TABLE IF NOT EXISTS product_ratings (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        product_id INT NOT NULL,
-        rating TINYINT NOT NULL,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY uniq_user_product (user_id, product_id),
-        INDEX idx_product_id (product_id),
-        CONSTRAINT fk_rating_user FOREIGN KEY (user_id) REFERENCES users(id)
-          ON DELETE CASCADE ON UPDATE CASCADE,
-        CONSTRAINT fk_rating_product FOREIGN KEY (product_id) REFERENCES products(id)
-          ON DELETE CASCADE ON UPDATE CASCADE
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`
-    );
+    await ensureProductRatingsTable();
 
     const [rows] = await pool.query(
-      `SELECT pr.product_id AS productId, pr.rating, pr.updated_at,
+      `SELECT pr.product_id AS productId, pr.rating, pr.comment, pr.updated_at,
               p.title, p.price, p.frontimage
        FROM product_ratings pr
        JOIN products p ON p.id = pr.product_id
@@ -438,30 +456,87 @@ export async function listUserRatings(req, res) {
   }
 }
 
+/** Public homepage/store reviews — real client ratings (prefer written comments). */
+export async function getPublicProductReviews(req, res) {
+  try {
+    await ensureProductRatingsTable();
+    const limit = Math.min(24, Math.max(1, parseInt(String(req.query.limit || '12'), 10) || 12));
+
+    const [withComments] = await pool.query(
+      `SELECT pr.id, pr.rating, pr.comment, pr.created_at, pr.updated_at,
+              p.id AS product_id, p.title AS product_title,
+              u.name AS customer_name, u.profile_image AS profile_image
+       FROM product_ratings pr
+       JOIN products p ON p.id = pr.product_id
+       JOIN users u ON u.id = pr.user_id
+       WHERE pr.rating >= 4
+         AND pr.comment IS NOT NULL
+         AND TRIM(pr.comment) <> ''
+       ORDER BY pr.updated_at DESC
+       LIMIT ?`,
+      [limit]
+    );
+
+    let rows = withComments;
+    if (rows.length < 2) {
+      const [starsOnly] = await pool.query(
+        `SELECT pr.id, pr.rating, pr.comment, pr.created_at, pr.updated_at,
+                p.id AS product_id, p.title AS product_title,
+                u.name AS customer_name, u.profile_image AS profile_image
+         FROM product_ratings pr
+         JOIN products p ON p.id = pr.product_id
+         JOIN users u ON u.id = pr.user_id
+         WHERE pr.rating >= 4
+         ORDER BY pr.updated_at DESC
+         LIMIT ?`,
+        [limit]
+      );
+      rows = starsOnly;
+    }
+
+    const [stats] = await pool.query(
+      `SELECT AVG(rating) AS average, COUNT(*) AS count FROM product_ratings`
+    );
+
+    const reviews = rows.map((r) => {
+      const comment = String(r.comment || '').trim();
+      return {
+        id: r.id,
+        rating: Number(r.rating) || 0,
+        comment: comment || null,
+        text:
+          comment ||
+          `Rated ${r.product_title || 'a Guze product'} ${Number(r.rating) || 0}/5`,
+        name: firstPublicName(r.customer_name),
+        profileImage: r.profile_image || null,
+        productTitle: r.product_title || null,
+        productId: r.product_id,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      };
+    });
+
+    res.json({
+      success: true,
+      average: stats?.[0]?.average ? Math.round(Number(stats[0].average) * 10) / 10 : 0,
+      count: Number(stats?.[0]?.count || 0),
+      reviews,
+    });
+  } catch (err) {
+    console.error('Error fetching public product reviews:', err);
+    res.status(500).json({ success: false, error: 'Failed to fetch reviews.' });
+  }
+}
+
 // Get all product ratings with product and user information (for admin)
 export async function getAllProductRatings(req, res) {
   try {
-    await pool.query(
-      `CREATE TABLE IF NOT EXISTS product_ratings (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        product_id INT NOT NULL,
-        rating TINYINT NOT NULL,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY uniq_user_product (user_id, product_id),
-        INDEX idx_product_id (product_id),
-        CONSTRAINT fk_rating_user FOREIGN KEY (user_id) REFERENCES users(id)
-          ON DELETE CASCADE ON UPDATE CASCADE,
-        CONSTRAINT fk_rating_product FOREIGN KEY (product_id) REFERENCES products(id)
-          ON DELETE CASCADE ON UPDATE CASCADE
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`
-    );
+    await ensureProductRatingsTable();
 
     const [rows] = await pool.query(
-      `SELECT pr.id, pr.user_id, pr.product_id, pr.rating, pr.created_at, pr.updated_at,
+      `SELECT pr.id, pr.user_id, pr.product_id, pr.rating, pr.comment, pr.created_at, pr.updated_at,
               p.title, p.price, p.frontimage, p.material, p.size,
-              u.name, u.email
+              u.name, u.email, u.profile_image
        FROM product_ratings pr
        JOIN products p ON p.id = pr.product_id
        JOIN users u ON u.id = pr.user_id

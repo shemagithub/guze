@@ -4,6 +4,7 @@ import { GuzeAddButton, GuzeFilterPanel, GuzeSearchField, PanelSelect, TablePagi
 import { HiOutlineTicket } from 'react-icons/hi2';
 import { formatFrw } from '../utils/currency';
 import { useClientPagination } from '../hooks/useClientPagination';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 interface Coupon {
   id: number;
@@ -33,6 +34,7 @@ const Coupons = () => {
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [stats, setStats] = useState({
     total_coupons: 0,
     active_coupons: 0,
@@ -203,27 +205,41 @@ const Coupons = () => {
     }
   };
 
-  const handleDeleteCoupon = async (id: number) => {
-    if (window.confirm('Are you sure you want to delete this coupon?')) {
-      try {
-        setError(null);
-        const response = await fetch(`${API_BASE_URL}/${id}`, {
-          method: 'DELETE'
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-          // Refresh the coupons list
-          await fetchCoupons();
-          await fetchStats();
-        } else {
-          setError(data.message || 'Failed to delete coupon');
-        }
-      } catch (err) {
-        setError('Network error: Failed to delete coupon');
-        console.error('Error deleting coupon:', err);
+  const handleDeleteCoupon = async (id: number, code?: string) => {
+    const ok = await confirm({
+      title: "Delete coupon",
+      message: (
+        <>
+          Are you sure you want to delete coupon{" "}
+          <span className="font-semibold text-primary dark:text-secondary">
+            {code || `#${id}`}
+          </span>
+          ?
+        </>
+      ),
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete coupon",
+      variant: "danger",
+    });
+    if (!ok) return;
+
+    try {
+      setError(null);
+      const response = await fetch(`${API_BASE_URL}/${id}`, {
+        method: 'DELETE'
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        await fetchCoupons();
+        await fetchStats();
+      } else {
+        setError(data.message || 'Failed to delete coupon');
       }
+    } catch (err) {
+      setError('Network error: Failed to delete coupon');
+      console.error('Error deleting coupon:', err);
     }
   };
 
@@ -519,7 +535,7 @@ const Coupons = () => {
                         {coupon.is_active ? 'Deactivate' : 'Activate'}
                       </button>
                       <button
-                        onClick={() => handleDeleteCoupon(coupon.id)}
+                        onClick={() => handleDeleteCoupon(coupon.id, coupon.code)}
                         className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50 transition-colors"
                         title="Delete coupon"
                       >
@@ -716,6 +732,7 @@ const Coupons = () => {
         </div>
       )}
 
+      {confirmDialog}
     </div>
   );
 };

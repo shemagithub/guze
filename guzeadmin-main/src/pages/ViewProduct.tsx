@@ -5,11 +5,13 @@ import { useProducts } from "../hooks/useProducts";
 import { Product } from "../utils/api";
 import { getProductImageUrl } from "../utils/imageUtils";
 import { formatFrw } from "../utils/currency";
+import { useConfirmDialog } from "../hooks/useConfirmDialog";
 
 const ViewProduct = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { getProductById, deleteProduct } = useProducts();
+  const { confirm, confirmDialog } = useConfirmDialog();
   
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,14 +37,29 @@ const ViewProduct = () => {
 
   const handleDelete = async () => {
     if (!product || !id) return;
-    
-    if (window.confirm(`Are you sure you want to delete "${product.title}"?`)) {
-      try {
-        await deleteProduct(parseInt(id));
-        navigate('/products');
-      } catch (error) {
-        console.error('Failed to delete product:', error);
-      }
+
+    const ok = await confirm({
+      title: "Delete product",
+      message: (
+        <>
+          Are you sure you want to delete{" "}
+          <span className="font-semibold text-primary dark:text-secondary">
+            {product.title}
+          </span>
+          ?
+        </>
+      ),
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete product",
+      variant: "danger",
+    });
+    if (!ok) return;
+
+    try {
+      await deleteProduct(parseInt(id));
+      navigate('/products');
+    } catch (error) {
+      console.error('Failed to delete product:', error);
     }
   };
 
@@ -67,6 +84,7 @@ const ViewProduct = () => {
   }
 
   return (
+    <>
     <div className="h-auto border-t dark:border-blackSecondary border-blackSecondary border-1 flex dark:bg-primary-dark bg-secondary">
       <div className="dark:bg-primary-dark bg-secondary w-full">
         <div className="dark:bg-primary-dark bg-secondary py-10">
@@ -377,6 +395,8 @@ const ViewProduct = () => {
         </div>
       </div>
     </div>
+    {confirmDialog}
+    </>
   );
 };
 

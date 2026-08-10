@@ -13,6 +13,7 @@ import {
   getProductAverageRating,
   listUserRatings,
   getAllProductRatings,
+  getPublicProductReviews,
   deleteProductRating
 } from '../controllers/products.js';
 import { authenticateToken } from '../controllers/users.js';
@@ -103,6 +104,7 @@ router.get('/search', searchProducts);
 router.get('/price-range', getProductsByPriceRange);
 
 // Admin rating management (must come before /:id routes)
+router.get('/ratings/public', getPublicProductReviews);
 router.get('/ratings', getAllProductRatings);
 router.delete('/ratings/:id', deleteProductRating);
 

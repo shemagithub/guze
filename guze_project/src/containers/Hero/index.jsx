@@ -7,6 +7,7 @@ import Image4 from "~assets/img/painter.png";
 import Image5 from "~assets/img/dancer.png";
 import { Link, useNavigate } from "react-router-dom";
 import BlueSmokeLoader from "~components/BlueSmokeLoader";
+import HeroReviews from "~components/HeroReviews";
 import { useImageFrameControls } from "~hooks/useImageFrameControls";
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
@@ -286,7 +287,7 @@ const HeroSection = () => {
           Guze
         </h1>
         <p className="text-gray-700 text-sm sm:text-base md:text-lg leading-relaxed 
-          mb-4 sm:mb-6 md:mb-8 lg:mb-12 max-w-[500px] mx-auto lg:mx-0">
+          mb-4 sm:mb-5 md:mb-6 lg:mb-8 max-w-[500px] mx-auto lg:mx-0">
           Welcome to GUZE, where creativity meets craftsmanship. We specialize in bringing
           your unique style to life through custom fashion, bespoke shoe designs, and vibrant
           graphic art. Whether you're an artist seeking premium supplies or someone with a
@@ -309,6 +310,8 @@ const HeroSection = () => {
             STORE
           </Link>
         </div>
+
+        <HeroReviews />
       </div>
 
       {/* Carousel Section */}

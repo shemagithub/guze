@@ -1,5 +1,6 @@
 import { GuzeAddButton, Sidebar } from "../components";
 import { useState, useEffect, useRef } from "react";
+import { useConfirmDialog } from "../hooks/useConfirmDialog";
 import { 
   HiOutlineCog6Tooth, 
   HiOutlineShieldCheck, 
@@ -179,6 +180,7 @@ const RichTextEditor = ({ value, onChange, placeholder = '' }: { value: string; 
 
 const Settings = () => {
   const { setLocal, refresh } = useCompanySettings();
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [logoFileName, setLogoFileName] = useState<string>('');
   const [activeSection, setActiveSection] = useState('company');
   const [activeTab, setActiveTab] = useState('company-info');
@@ -887,6 +889,7 @@ const Settings = () => {
   }
 
   return (
+    <>
     <div className="guze-page w-full min-w-0">
         {/* Header */}
         <div className="mb-8">
@@ -2052,7 +2055,14 @@ const Settings = () => {
                                 </button>
                                 <button
                                   onClick={async () => {
-                                    if (window.confirm('Are you sure you want to delete this FAQ item?')) {
+                                    const ok = await confirm({
+                                      title: "Delete FAQ item",
+                                      message: "Are you sure you want to delete this FAQ item?",
+                                      warning: "This action cannot be undone.",
+                                      confirmLabel: "Delete FAQ",
+                                      variant: "danger",
+                                    });
+                                    if (ok) {
                                       await deleteFaqItem(faq.id);
                                     }
                                   }}
@@ -2176,7 +2186,14 @@ const Settings = () => {
                       
                       <button 
                         onClick={async () => {
-                          if (window.confirm('This will reset all FAQ content to default values. Are you sure?')) {
+                          const ok = await confirm({
+                            title: "Reset FAQ to defaults",
+                            message: "This will reset all FAQ content to default values.",
+                            warning: "All custom FAQ content will be permanently removed.",
+                            confirmLabel: "Reset to defaults",
+                            variant: "warning",
+                          });
+                          if (!ok) return;
                             try {
                               setSaveMessage('?? Resetting to defaults...');
                               // Delete all existing FAQs
@@ -2194,7 +2211,6 @@ const Settings = () => {
                               console.error('Error resetting to defaults:', e);
                               setSaveMessage('? Error resetting to defaults.');
                             }
-                          }
                         }}
                         disabled={helpCenterLoading || isSaving}
                         className="bg-orange-600 hover:bg-orange-700 disabled:bg-orange-400 text-white py-2 px-4 rounded-lg transition-colors"
@@ -2357,6 +2373,8 @@ const Settings = () => {
         </div>
       </div>
     </div>
+    {confirmDialog}
+    </>
   );
 };
 

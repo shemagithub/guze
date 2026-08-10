@@ -18,6 +18,10 @@ const Payment = () => {
   const [userRating, setUserRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [ratedLocked, setRatedLocked] = useState(false);
+  const [reviewComment, setReviewComment] = useState('');
+  const [pendingRating, setPendingRating] = useState(0);
+  const [savingReview, setSavingReview] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState('');
   const [serverAverage, setServerAverage] = useState(0);
   const [loadingProduct, setLoadingProduct] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState('RWF');
@@ -340,38 +344,27 @@ const Payment = () => {
                 <h2 className="text-lg font-bold leading-tight text-[#030303] sm:text-xl md:text-2xl">
                   {productDetails?.name || productDetails?.title || 'Product'}
                 </h2>
-                <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                <div className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
+                  <div className="flex items-center gap-1.5">
                   <div className="flex">
                     {[1, 2, 3, 4, 5].map((i) => (
                       <button
                         key={i}
-                        onMouseEnter={() => setHoverRating(i)}
+                        type="button"
+                        disabled={ratedLocked || savingReview}
+                        onMouseEnter={() => !ratedLocked && setHoverRating(i)}
                         onMouseLeave={() => setHoverRating(0)}
-                        onClick={async () => {
-                          if (ratedLocked) return;
+                        onClick={() => {
+                          if (ratedLocked || savingReview) return;
+                          if (!isAuthenticated) {
+                            setReviewMessage('Sign in to leave a review.');
+                            return;
+                          }
+                          setPendingRating(i);
                           setUserRating(i);
-                          try {
-                            const productId = productDetails?.id;
-                            if (!productId) return;
-                            const token = localStorage.getItem('token');
-                            const headers = token
-                              ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
-                              : { 'Content-Type': 'application/json' };
-                            await fetch(`${API_BASE_URL}/products/${productId}/ratings`, {
-                              method: 'POST',
-                              headers,
-                              body: JSON.stringify({ rating: i }),
-                            });
-                            const res = await fetch(`${API_BASE_URL}/products/${productId}/ratings`);
-                            if (res.ok) {
-                              const data = await res.json();
-                              setServerAverage(Number(data?.average) || 0);
-                              setRatedLocked(true);
-                              try { window.dispatchEvent(new Event('ratings:updated')); } catch {}
-                            }
-                          } catch {}
+                          setReviewMessage('');
                         }}
-                        className="focus:outline-none"
+                        className="focus:outline-none disabled:cursor-default"
                         aria-label={`Rate ${i} star`}
                       >
                         <FaStar
@@ -383,8 +376,88 @@ const Payment = () => {
                     ))}
                   </div>
                   <span className="text-sm font-medium text-gray-500">{displayedRating}</span>
+                  </div>
+                  {reviewMessage && (
+                    <p className="max-w-[220px] text-right text-xs text-gray-500">{reviewMessage}</p>
+                  )}
                 </div>
               </div>
+
+              {!ratedLocked && pendingRating > 0 && isAuthenticated && (
+                <div className="mt-3 rounded-xl border border-[#333B8A]/10 bg-[#FEF7DD]/60 p-3">
+                  <label className="mb-1.5 block text-xs font-medium text-[#333B8A]">
+                    Share your experience (optional)
+                  </label>
+                  <textarea
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value.slice(0, 600))}
+                    rows={3}
+                    placeholder="What did you like about Guze / this product?"
+                    className="w-full resize-none rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#FFA500]"
+                  />
+                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={savingReview}
+                      onClick={() => {
+                        setPendingRating(0);
+                        setReviewComment('');
+                        setUserRating(0);
+                      }}
+                      className="rounded-full px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-700"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingReview}
+                      onClick={async () => {
+                        const productId = productDetails?.id;
+                        if (!productId || !pendingRating) return;
+                        try {
+                          setSavingReview(true);
+                          setReviewMessage('');
+                          const token = localStorage.getItem('token');
+                          const headers = token
+                            ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+                            : { 'Content-Type': 'application/json' };
+                          const saveRes = await fetch(`${API_BASE_URL}/products/${productId}/ratings`, {
+                            method: 'POST',
+                            headers,
+                            body: JSON.stringify({
+                              rating: pendingRating,
+                              comment: reviewComment.trim() || undefined,
+                            }),
+                          });
+                          if (!saveRes.ok) {
+                            const err = await saveRes.json().catch(() => ({}));
+                            throw new Error(err.error || 'Could not save review');
+                          }
+                          setUserRating(pendingRating);
+                          setRatedLocked(true);
+                          setPendingRating(0);
+                          setReviewMessage('Thanks — your review was saved.');
+                          const res = await fetch(`${API_BASE_URL}/products/${productId}/ratings`);
+                          if (res.ok) {
+                            const data = await res.json();
+                            setServerAverage(Number(data?.average) || 0);
+                            try {
+                              window.dispatchEvent(new Event('ratings:updated'));
+                            } catch {}
+                          }
+                        } catch (e) {
+                          setReviewMessage(e instanceof Error ? e.message : 'Could not save review');
+                        } finally {
+                          setSavingReview(false);
+                        }
+                      }}
+                      className="rounded-full bg-[#333B8A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#2c2c6c] disabled:opacity-60"
+                    >
+                      {savingReview ? 'Saving…' : 'Submit review'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <p className="mt-3 text-sm leading-relaxed text-gray-500 sm:text-base">
                 {productDetails?.description || 'No description available.'}

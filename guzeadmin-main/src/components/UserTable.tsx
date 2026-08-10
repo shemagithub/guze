@@ -11,6 +11,7 @@ import {
 } from "./table";
 import TablePaginationFooter from "./TablePaginationFooter";
 import { useClientPagination } from "../hooks/useClientPagination";
+import { useConfirmDialog } from "../hooks/useConfirmDialog";
 
 interface AdminUser {
   id: number;
@@ -30,6 +31,7 @@ const UserTable = () => {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   useEffect(() => {
     (async () => {
@@ -46,8 +48,23 @@ const UserTable = () => {
     })();
   }, []);
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Delete this user?")) return;
+  const handleDelete = async (id: number, name?: string) => {
+    const ok = await confirm({
+      title: "Delete user",
+      message: (
+        <>
+          Are you sure you want to delete{" "}
+          <span className="font-semibold text-primary dark:text-secondary">
+            {name || `user #${id}`}
+          </span>
+          ?
+        </>
+      ),
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete user",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       await deleteUser(id);
       setUsers((prev) => prev.filter((u) => u.id !== id));
@@ -137,7 +154,7 @@ const UserTable = () => {
               <TableActions
                 editTo={`/users/${item.id}/edit`}
                 viewTo={`/users/${item.id}/view`}
-                onDelete={() => handleDelete(item.id)}
+                onDelete={() => handleDelete(item.id, item.name)}
               />
             </td>
           </tr>
@@ -152,6 +169,7 @@ const UserTable = () => {
       onPageChange={setPage}
       onPageSizeChange={setPageSize}
     />
+    {confirmDialog}
     </>
   );
 };

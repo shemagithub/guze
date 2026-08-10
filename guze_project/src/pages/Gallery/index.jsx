@@ -372,7 +372,7 @@ const ArtGalleryPage = () => {
       ]}
     />
     <div className="bg-[#FEF7DD] min-h-screen pt-20 sm:pt-24 md:pt-28 pb-8 sm:pb-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12">
         {/* Header with Navigation */}
         <div className="mb-6 sm:mb-8 md:mb-10">
           {/* Page Navigation */}

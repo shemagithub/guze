@@ -8,7 +8,7 @@ import {
   HiOutlineTrash,
   HiOutlineXMark,
 } from 'react-icons/hi2';
-import { GuzeSearchField, TablePaginationFooter } from '../components';
+import { GuzeSearchField, TablePaginationFooter, ConfirmDialog } from '../components';
 import EmailComposeEditor, { ComposeAttachment } from '../components/EmailComposeEditor';
 import EmailMessageView from '../components/EmailMessageView';
 import { useCompanySettings } from '../context/CompanySettingsContext';
@@ -78,6 +78,8 @@ const Emails = () => {
   const [composeCc, setComposeCc] = useState('');
   const [composeSubject, setComposeSubject] = useState('');
   const [composeHtml, setComposeHtml] = useState('');
+  const [deleteConfirmUid, setDeleteConfirmUid] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const [composeAttachments, setComposeAttachments] = useState<ComposeAttachment[]>([]);
   const [includeSignature, setIncludeSignature] = useState(getIncludeSignaturePreference);
   const [signatureHtml, setSignatureHtml] = useState(() => getStoredSignature(companyName));
@@ -322,15 +324,23 @@ const Emails = () => {
     }
   };
 
-  const handleDelete = async (uid: number) => {
-    if (!confirm('Delete this email?')) return;
+  const requestDelete = (uid: number) => {
+    setDeleteConfirmUid(uid);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (deleteConfirmUid == null) return;
+    setDeleteLoading(true);
     try {
-      await deleteMailboxMessage(uid, activeFolder);
-      if (selectedUid === uid) closeDetail();
+      await deleteMailboxMessage(deleteConfirmUid, activeFolder);
+      if (selectedUid === deleteConfirmUid) closeDetail();
+      setDeleteConfirmUid(null);
       setSuccess('Email deleted');
       await loadMessages();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to delete email');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -511,7 +521,7 @@ const Emails = () => {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDelete(message.uid);
+                              requestDelete(message.uid);
                             }}
                             className="rounded p-1 text-red-600 hover:bg-red-50"
                             aria-label="Delete email"
@@ -707,7 +717,7 @@ const Emails = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => selectedUid && handleDelete(selectedUid)}
+                    onClick={() => selectedUid && requestDelete(selectedUid)}
                     className="rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
                   >
                     Delete
@@ -753,6 +763,19 @@ const Emails = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleteConfirmUid != null}
+        title="Delete email"
+        message="Are you sure you want to delete this email? It will be removed from the current folder."
+        warning="This action cannot be undone."
+        confirmLabel="Delete email"
+        cancelLabel="Cancel"
+        variant="danger"
+        loading={deleteLoading}
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => !deleteLoading && setDeleteConfirmUid(null)}
+      />
     </div>
   );
 };

@@ -4,6 +4,7 @@ import ImageWithFallback from "./ImageWithFallback";
 import { getProductImageUrl } from "../utils/imageUtils";
 import { formatFrw } from "../utils/currency";
 import { GuzeTable, TableActions, TableCellStack } from "./table";
+import { useConfirmDialog } from "../hooks/useConfirmDialog";
 
 const selectClass =
   "w-full min-w-[6.5rem] max-w-[9rem] text-xs bg-transparent border border-gray-300 dark:border-gray-600 rounded px-2 py-1.5 dark:text-secondary text-primary disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-1 focus:ring-primary/40";
@@ -23,11 +24,25 @@ const ProductTable: React.FC<ProductTableProps> = ({
 }) => {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [updatingField, setUpdatingField] = useState<"status" | "reorder" | null>(null);
+  const { confirm, confirmDialog } = useConfirmDialog();
 
-  const handleDelete = (id: number) => {
-    if (window.confirm("Are you sure you want to delete this product?")) {
-      onDelete(id);
-    }
+  const handleDelete = async (id: number, title?: string) => {
+    const ok = await confirm({
+      title: "Delete product",
+      message: (
+        <>
+          Are you sure you want to delete{" "}
+          <span className="font-semibold text-primary dark:text-secondary">
+            {title || `product #${id}`}
+          </span>
+          ?
+        </>
+      ),
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete product",
+      variant: "danger",
+    });
+    if (ok) onDelete(id);
   };
 
   const runUpdate = async (
@@ -67,6 +82,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
   }
 
   return (
+    <>
     <GuzeTable title="Products" count={products.length}>
       <thead>
         <tr>
@@ -171,7 +187,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                 <TableActions
                   editTo={`/products/edit/${product.id}`}
                   viewTo={`/products/${product.id}`}
-                  onDelete={() => handleDelete(product.id)}
+                  onDelete={() => handleDelete(product.id, product.title)}
                 />
               </td>
             </tr>
@@ -179,6 +195,8 @@ const ProductTable: React.FC<ProductTableProps> = ({
         })}
       </tbody>
     </GuzeTable>
+    {confirmDialog}
+    </>
   );
 };
 

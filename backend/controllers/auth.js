@@ -7,7 +7,8 @@ import { logUserLogin } from '../services/loginHistoryService.js';
 
 export async function login(req, res) {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const { password } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required.' });
@@ -27,13 +28,8 @@ export async function login(req, res) {
       return res.status(500).json({ error: 'Database connection failed.' });
     }
 
-    // Find user by email - handle both possible column name variations
-    let [users] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
-    
-    // If no user found with 'email', try with 'Email' (case-sensitive database)
-    if (users.length === 0) {
-      [users] = await pool.query('SELECT * FROM users WHERE Email = ?', [email]);
-    }
+    // Find user by email
+    let [users] = await pool.query('SELECT * FROM users WHERE LOWER(email) = ? LIMIT 1', [email]);
     
     if (users.length === 0) {
       return res.status(401).json({ error: 'Invalid email or password.' });
@@ -73,7 +69,7 @@ export async function login(req, res) {
     }
     
 
-    // Check if email is verified (optional - you can remove this if you want to allow unverified users to login)
+    // Check if email is verified — unverified users must complete OTP first
     if (!user.email_verified) {
       return res.status(401).json({ 
         error: 'Please verify your email before logging in.',
@@ -203,7 +199,10 @@ export async function register(req, res) {
 // Email verification function
 export async function verifyEmail(req, res) {
   try {
-    const { email, verificationCode } = req.body;
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const verificationCode = String(req.body?.verificationCode || req.body?.code || '')
+      .trim()
+      .replace(/\D/g, '');
 
     if (!email || !verificationCode) {
       return res.status(400).json({
@@ -211,42 +210,65 @@ export async function verifyEmail(req, res) {
       });
     }
 
-    // Find user with the verification code
+    if (verificationCode.length !== 6) {
+      return res.status(400).json({
+        error: 'Please enter the 6-digit verification code from your email.',
+      });
+    }
+
     const [users] = await pool.query(
-      'SELECT id, name, email, verification_code, verification_code_expires_at, email_verified FROM users WHERE email = ? AND verification_code = ?',
-      [email, verificationCode]
+      'SELECT id, name, email, verification_code, verification_code_expires_at, email_verified FROM users WHERE LOWER(email) = ? LIMIT 1',
+      [email]
     );
 
     if (users.length === 0) {
       return res.status(400).json({
-        error: 'Invalid email or verification code.'
+        error: 'No account found for this email. Please register first.',
       });
     }
 
     const user = users[0];
 
-    // Check if already verified
     if (user.email_verified) {
-      return res.status(400).json({
-        error: 'Email is already verified.'
+      return res.status(200).json({
+        message: 'Email is already verified. You can sign in.',
+        alreadyVerified: true,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          email_verified: true
+        }
       });
     }
 
-    // Check if verification code is expired
+    if (!user.verification_code) {
+      return res.status(400).json({
+        error: 'No verification code is active. Please request a new code.',
+        canResend: true,
+      });
+    }
+
     if (new Date() > new Date(user.verification_code_expires_at)) {
       return res.status(400).json({
-        error: 'Verification code has expired. Please request a new one.'
+        error: 'Verification code has expired. Please request a new one.',
+        canResend: true,
       });
     }
 
-    // Verify the email
+    if (String(user.verification_code).trim() !== verificationCode) {
+      return res.status(400).json({
+        error: 'Invalid verification code. Check your email and try again.',
+      });
+    }
+
     await pool.query(
       'UPDATE users SET email_verified = TRUE, email_verified_at = NOW(), verification_code = NULL, verification_code_expires_at = NULL WHERE id = ?',
       [user.id]
     );
 
     res.json({
-      message: 'Email verified successfully!',
+      message: 'Email verified successfully! You can now sign in.',
       user: {
         id: user.id,
         name: user.name,
@@ -264,7 +286,7 @@ export async function verifyEmail(req, res) {
 // Resend verification code function
 export async function resendVerificationCode(req, res) {
   try {
-    const { email } = req.body;
+    const email = String(req.body?.email || '').trim().toLowerCase();
 
     if (!email) {
       return res.status(400).json({
@@ -272,9 +294,8 @@ export async function resendVerificationCode(req, res) {
       });
     }
 
-    // Find user
     const [users] = await pool.query(
-      'SELECT id, name, email, email_verified FROM users WHERE email = ?',
+      'SELECT id, name, email, email_verified FROM users WHERE LOWER(email) = ? LIMIT 1',
       [email]
     );
 
@@ -286,24 +307,21 @@ export async function resendVerificationCode(req, res) {
 
     const user = users[0];
 
-    // Check if already verified
     if (user.email_verified) {
       return res.status(400).json({
-        error: 'Email is already verified.'
+        error: 'Email is already verified. You can sign in.',
+        alreadyVerified: true,
       });
     }
 
-    // Generate new verification code
     const verificationCode = generateVerificationCode();
-    const verificationExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const verificationExpires = new Date(Date.now() + 10 * 60 * 1000);
 
-    // Update user with new verification code
     await pool.query(
       'UPDATE users SET verification_code = ?, verification_code_expires_at = ? WHERE id = ?',
       [verificationCode, verificationExpires, user.id]
     );
 
-    // Send new verification email
     const emailResult = await sendVerificationEmail(email, verificationCode, user.name);
 
     if (!emailResult.success) {

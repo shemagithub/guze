@@ -6,11 +6,13 @@ import { GalleryItem } from "../utils/galleryApi";
 import { printConfigFromGalleryItem } from "../utils/galleryPrintDefaults";
 import { getGalleryImageUrl } from "../utils/imageUtils";
 import { formatFrw } from "../utils/currency";
+import { useConfirmDialog } from "../hooks/useConfirmDialog";
 
 const ViewGalleryItem = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { getGalleryItemById, deleteGalleryItem } = useGallery();
+  const { confirm, confirmDialog } = useConfirmDialog();
   
   const [item, setItem] = useState<GalleryItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,14 +38,29 @@ const ViewGalleryItem = () => {
 
   const handleDelete = async () => {
     if (!item || !id) return;
-    
-    if (window.confirm(`Are you sure you want to delete "${item.title}"?`)) {
-      try {
-        await deleteGalleryItem(parseInt(id));
-        navigate('/gallery');
-      } catch (error) {
-        console.error('Failed to delete gallery item:', error);
-      }
+
+    const ok = await confirm({
+      title: "Delete artwork",
+      message: (
+        <>
+          Are you sure you want to delete{" "}
+          <span className="font-semibold text-primary dark:text-secondary">
+            {item.title}
+          </span>
+          ?
+        </>
+      ),
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete artwork",
+      variant: "danger",
+    });
+    if (!ok) return;
+
+    try {
+      await deleteGalleryItem(parseInt(id));
+      navigate('/gallery');
+    } catch (error) {
+      console.error('Failed to delete gallery item:', error);
     }
   };
 
@@ -68,6 +85,7 @@ const ViewGalleryItem = () => {
   }
 
   return (
+    <>
     <div className="h-auto border-t dark:border-blackSecondary border-blackSecondary border-1 flex dark:bg-primary-dark bg-secondary">
       <div className="dark:bg-primary-dark bg-secondary w-full">
         <div className="dark:bg-primary-dark bg-secondary py-10">
@@ -274,6 +292,8 @@ const ViewGalleryItem = () => {
         </div>
       </div>
     </div>
+    {confirmDialog}
+    </>
   );
 };
 

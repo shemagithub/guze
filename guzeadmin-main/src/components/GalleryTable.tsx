@@ -4,6 +4,7 @@ import ImageWithFallback from "./ImageWithFallback";
 import { getGalleryImageUrl } from "../utils/imageUtils";
 import { formatFrw } from "../utils/currency";
 import { GuzeTable, TableActions, TableCellStack } from "./table";
+import { useConfirmDialog } from "../hooks/useConfirmDialog";
 
 interface GalleryTableProps {
   items: GalleryItem[];
@@ -12,16 +13,32 @@ interface GalleryTableProps {
 }
 
 const GalleryTable: React.FC<GalleryTableProps> = ({ items, onDelete, loading }) => {
-  const handleDelete = (id: number) => {
-    if (window.confirm("Are you sure you want to delete this artwork?")) {
-      onDelete(id);
-    }
+  const { confirm, confirmDialog } = useConfirmDialog();
+
+  const handleDelete = async (id: number, title?: string) => {
+    const ok = await confirm({
+      title: "Delete artwork",
+      message: (
+        <>
+          Are you sure you want to delete{" "}
+          <span className="font-semibold text-primary dark:text-secondary">
+            {title || `artwork #${id}`}
+          </span>
+          ?
+        </>
+      ),
+      warning: "This action cannot be undone.",
+      confirmLabel: "Delete artwork",
+      variant: "danger",
+    });
+    if (ok) onDelete(id);
   };
 
   if (loading) return <div className="guze-table-empty">Loading artworks...</div>;
   if (items.length === 0) return <div className="guze-table-empty">No artworks found</div>;
 
   return (
+    <>
     <GuzeTable title="Art Gallery" count={items.length}>
       <thead>
         <tr>
@@ -78,13 +95,15 @@ const GalleryTable: React.FC<GalleryTableProps> = ({ items, onDelete, loading })
               <TableActions
                 editTo={`/gallery/edit/${item.id}`}
                 viewTo={`/gallery/${item.id}`}
-                onDelete={() => handleDelete(item.id)}
+                onDelete={() => handleDelete(item.id, item.title)}
               />
             </td>
           </tr>
         ))}
       </tbody>
     </GuzeTable>
+    {confirmDialog}
+    </>
   );
 };
 

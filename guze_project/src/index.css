@@ -287,3 +287,28 @@
     pointer-events: auto;
   }
 }
+/* Hero company reviews */
+@keyframes hero-review-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes hero-review-star-pop {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+}
+
+.hero-reviews-panel {
+  animation: hero-review-float 5.5s ease-in-out infinite;
+}
+
+.hero-review-star {
+  animation: hero-review-star-pop 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-reviews-panel,
+  .hero-review-star {
+    animation: none;
+  }
+}

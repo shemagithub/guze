@@ -419,8 +419,25 @@ const Payments = () => {
                   </td>
                   <td>
                     <TableCellStack
-                      primary={t.order_number || t.customer_reference || `#${t.id}`}
-                      secondary={t.payment_method || undefined}
+                      primary={
+                        t.display_reference ||
+                        t.order_number ||
+                        (t.custom_order_id ? `CO-${t.custom_order_id}` : null) ||
+                        t.customer_reference ||
+                        `#${t.id}`
+                      }
+                      secondary={
+                        [
+                          t.order_source === "custom"
+                            ? "Custom order"
+                            : t.order_source === "store"
+                              ? "Store order"
+                              : null,
+                          t.payment_method || null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || undefined
+                      }
                     />
                   </td>
                   <td>

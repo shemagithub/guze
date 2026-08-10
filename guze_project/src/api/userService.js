@@ -27,6 +27,15 @@ export const createUser = async (userData) => {
     const data = await response.json();
 
     if (!response.ok) {
+      if (response.status === 409 && data.needsVerification) {
+        const err = new Error(
+          data.error ||
+            'An account with this email already exists but is not verified. Continue to verification.'
+        );
+        err.needsVerification = true;
+        err.email = data.email || userData.email;
+        throw err;
+      }
       throw new Error(data.error || 'Failed to create user');
     }
 
@@ -48,15 +57,17 @@ export const loginUser = async (email, password) => {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: String(email || '').trim().toLowerCase(), password }),
     });
 
     const data = await parseApiResponse(response);
 
     if (!response.ok) {
-      // Handle specific error cases
       if (response.status === 401 && data.needsVerification) {
-        throw new Error('Please verify your email before logging in.');
+        const err = new Error(data.error || 'Please verify your email before logging in.');
+        err.needsVerification = true;
+        err.email = data.email || email;
+        throw err;
       }
       throw new Error(data.error || 'Login failed');
     }

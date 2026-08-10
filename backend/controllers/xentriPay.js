@@ -906,9 +906,24 @@ export async function adminListTransactions(req, res) {
     const total = countRows[0]?.cnt || 0;
 
     const [items] = await pool.query(
-      `SELECT pt.*, o.order_number, o.customer_email, o.customer_first_name, o.customer_last_name
+      `SELECT pt.*,
+              o.order_number,
+              COALESCE(o.customer_email, co.email) AS customer_email,
+              COALESCE(o.customer_first_name, co.names) AS customer_first_name,
+              COALESCE(o.customer_last_name, '') AS customer_last_name,
+              co.id AS custom_order_ref,
+              CASE
+                WHEN pt.custom_order_id IS NOT NULL THEN 'custom'
+                WHEN pt.order_id IS NOT NULL THEN 'store'
+                ELSE 'other'
+              END AS order_source,
+              CASE
+                WHEN pt.custom_order_id IS NOT NULL THEN CONCAT('CO-', pt.custom_order_id)
+                ELSE o.order_number
+              END AS display_reference
        FROM payment_transactions pt
        LEFT JOIN orders o ON pt.order_id = o.id
+       LEFT JOIN custom_orders co ON pt.custom_order_id = co.id
        ${where}
        ORDER BY pt.created_at DESC
        LIMIT ? OFFSET ?`,

@@ -1192,19 +1192,37 @@ app.options('*', cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
-// Dashboard summary endpoint
+// Dashboard summary endpoint — revenue is paid RWF only (Rwanda cash basis)
 app.get('/api/dashboard/summary', async (req, res) => {
   try {
-    // Totals
+    // Paid store orders (money actually collected in RWF)
     const [[ordersTotals]] = await pool.query(
       `SELECT 
          COUNT(*) AS totalOrders,
-         COALESCE(SUM(total), 0) AS totalRevenue,
-         SUM(CASE WHEN payment_status='paid' THEN 1 ELSE 0 END) AS paidOrders
+         COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total ELSE 0 END), 0) AS totalRevenue,
+         SUM(CASE WHEN payment_status = 'paid' THEN 1 ELSE 0 END) AS paidOrders
        FROM orders`
     );
 
-    // Active users (fallbacks if users table missing)
+    // Paid custom-order quotes (also RWF)
+    let customPaidRevenue = 0;
+    let customPaidCount = 0;
+    try {
+      const [[customTotals]] = await pool.query(
+        `SELECT
+           COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN quoted_price ELSE 0 END), 0) AS revenue,
+           SUM(CASE WHEN payment_status = 'paid' THEN 1 ELSE 0 END) AS paidCount
+         FROM custom_orders`
+      );
+      customPaidRevenue = Number(customTotals?.revenue || 0);
+      customPaidCount = Number(customTotals?.paidCount || 0);
+    } catch (_) {
+      /* custom_orders table may be unavailable */
+    }
+
+    const totalRevenue = Math.round(Number(ordersTotals.totalRevenue || 0) + customPaidRevenue);
+
+    // Active users
     let activeUsers = 0;
     try {
       const [[usersRow]] = await pool.query(`SELECT COUNT(*) AS cnt FROM users`);
@@ -1213,41 +1231,72 @@ app.get('/api/dashboard/summary', async (req, res) => {
       activeUsers = 0;
     }
 
-    // Deltas (last 7 days vs previous 7 days)
-    const [[last7]] = await pool.query(
-      `SELECT 
-         COALESCE(SUM(total),0) AS revenue,
-         COUNT(*) AS orders
+    // Month-to-date vs previous calendar month (standard Rwanda business reporting)
+    const [[thisMonth]] = await pool.query(
+      `SELECT COALESCE(SUM(total), 0) AS revenue, COUNT(*) AS orders
        FROM orders
-       WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)`
+       WHERE payment_status = 'paid'
+         AND updated_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+         AND updated_at < DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01')`
     );
-    const [[prev7]] = await pool.query(
-      `SELECT 
-         COALESCE(SUM(total),0) AS revenue,
-         COUNT(*) AS orders
+    const [[lastMonth]] = await pool.query(
+      `SELECT COALESCE(SUM(total), 0) AS revenue, COUNT(*) AS orders
        FROM orders
-       WHERE created_at < DATE_SUB(NOW(), INTERVAL 7 DAY)
-         AND created_at >= DATE_SUB(NOW(), INTERVAL 14 DAY)`
+       WHERE payment_status = 'paid'
+         AND updated_at >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01')
+         AND updated_at < DATE_FORMAT(CURDATE(), '%Y-%m-01')`
     );
+
+    let thisMonthCustom = 0;
+    let lastMonthCustom = 0;
+    try {
+      const [[cmThis]] = await pool.query(
+        `SELECT COALESCE(SUM(quoted_price), 0) AS revenue
+         FROM custom_orders
+         WHERE payment_status = 'paid'
+           AND COALESCE(paid_at, updated_at) >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+           AND COALESCE(paid_at, updated_at) < DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01')`
+      );
+      const [[cmLast]] = await pool.query(
+        `SELECT COALESCE(SUM(quoted_price), 0) AS revenue
+         FROM custom_orders
+         WHERE payment_status = 'paid'
+           AND COALESCE(paid_at, updated_at) >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01')
+           AND COALESCE(paid_at, updated_at) < DATE_FORMAT(CURDATE(), '%Y-%m-01')`
+      );
+      thisMonthCustom = Number(cmThis?.revenue || 0);
+      lastMonthCustom = Number(cmLast?.revenue || 0);
+    } catch (_) {
+      /* ignore */
+    }
+
+    const thisMonthRevenue = Math.round(Number(thisMonth.revenue || 0) + thisMonthCustom);
+    const lastMonthRevenue = Math.round(Number(lastMonth.revenue || 0) + lastMonthCustom);
 
     const pct = (a, b) => {
-      if (!b && !a) return 0;
-      if (!b) return 100;
-      return Number((((a - b) / b) * 100).toFixed(1));
+      const cur = Number(a) || 0;
+      const prev = Number(b) || 0;
+      if (prev === 0 && cur === 0) return 0;
+      if (prev === 0) return 100;
+      return Number((((cur - prev) / prev) * 100).toFixed(1));
     };
 
-    const revenueDelta = pct(Number(last7.revenue || 0), Number(prev7.revenue || 0));
-    const ordersDelta = pct(Number(last7.orders || 0), Number(prev7.orders || 0));
+    const revenueDelta = pct(thisMonthRevenue, lastMonthRevenue);
+    const ordersDelta = pct(Number(thisMonth.orders || 0), Number(lastMonth.orders || 0));
 
-    // Simple conversion rate approximation
+    const paidOrderCount = Number(ordersTotals.paidOrders || 0) + customPaidCount;
     const conversionRate = ordersTotals.totalOrders
-      ? Number(((ordersTotals.paidOrders || 0) / ordersTotals.totalOrders * 100).toFixed(1))
+      ? Number(((Number(ordersTotals.paidOrders || 0) / ordersTotals.totalOrders) * 100).toFixed(1))
       : 0;
 
     res.json({
       success: true,
       data: {
-        totalRevenue: Number(ordersTotals.totalRevenue || 0),
+        totalRevenue,
+        currency: 'RWF',
+        thisMonthRevenue,
+        lastMonthRevenue,
+        paidOrders: paidOrderCount,
         totalOrders: Number(ordersTotals.totalOrders || 0),
         activeUsers: Number(activeUsers || 0),
         conversionRate,
