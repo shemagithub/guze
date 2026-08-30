@@ -14,7 +14,9 @@ import {
   listUserRatings,
   getAllProductRatings,
   getPublicProductReviews,
-  deleteProductRating
+  deleteProductRating,
+  createAdminReview,
+  updateAdminReview,
 } from '../controllers/products.js';
 import { authenticateToken } from '../controllers/users.js';
 
@@ -52,6 +54,38 @@ const upload = multer({
   { name: 'image3', maxCount: 1 },
   { name: 'image4', maxCount: 1 }
 ]);
+
+const reviewImageUpload = multer({
+  storage: multer.diskStorage({
+    destination(_req, _file, cb) {
+      cb(null, path.join('reviewImage'));
+    },
+    filename(_req, file, cb) {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+      cb(null, `${uniqueSuffix}-${file.originalname}`);
+    },
+  }),
+  fileFilter(_req, file, cb) {
+    if (file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Only image files are allowed!'), false);
+  },
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single('reviewImage');
+
+const uploadReviewImage = (req, res, next) => {
+  reviewImageUpload(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({ error: 'Review image must be smaller than 5MB.' });
+      }
+      return res.status(400).json({ error: 'Review image upload failed.' });
+    }
+    if (err) {
+      return res.status(400).json({ error: err.message || 'Review image upload failed.' });
+    }
+    next();
+  });
+};
 
 // Error handling for multer
 const uploadFields = (req, res, next) => {
@@ -106,7 +140,9 @@ router.get('/price-range', getProductsByPriceRange);
 // Admin rating management (must come before /:id routes)
 router.get('/ratings/public', getPublicProductReviews);
 router.get('/ratings', getAllProductRatings);
-router.delete('/ratings/:id', deleteProductRating);
+router.post('/ratings/admin', authenticateToken, uploadReviewImage, createAdminReview);
+router.put('/ratings/:id', authenticateToken, uploadReviewImage, updateAdminReview);
+router.delete('/ratings/:id', authenticateToken, deleteProductRating);
 
 // Get product by ID
 router.get('/:id', getProductById);

@@ -92,10 +92,14 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = useCallback((userData, authToken) => {
+    const normalized = String(authToken || '').trim().replace(/^Bearer\s+/i, '');
+    if (!userData || !normalized || normalized === 'null' || normalized === 'undefined') {
+      return;
+    }
     setUser(userData);
-    setToken(authToken);
+    setToken(normalized);
     localStorage.setItem('user', JSON.stringify(userData));
-    localStorage.setItem('token', authToken);
+    localStorage.setItem('token', normalized);
     lastActivityAtRef.current = Date.now();
   }, []);
 

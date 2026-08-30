@@ -625,7 +625,11 @@
   }
 
   .guze-page-footer {
-    @apply flex flex-col items-stretch gap-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:py-6;
+    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-3 py-3 sm:px-4 sm:py-3.5;
+  }
+
+  .guze-page-footer--compact {
+    @apply gap-x-3 gap-y-2 px-3 py-2.5;
   }
 
   .guze-page-card {

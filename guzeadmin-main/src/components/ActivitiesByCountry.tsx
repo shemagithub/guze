@@ -9,6 +9,12 @@
 // *********************
 
 import SingleActivity from "./SingleActivity";
+import unitedStates from "../assets/united-states.png";
+import unitedKingdom from "../assets/united-kingdom.png";
+import china from "../assets/china.png";
+import canada from "../assets/canada.png";
+import germany from "../assets/germany.png";
+import france from "../assets/france.png";
 
 const ActivitiesByCountry = () => {
   return (
@@ -23,7 +29,7 @@ const ActivitiesByCountry = () => {
           totalMoney="$2300,20"
           percent="+20%"
         >
-          <img src="/src/assets/united-states.png" />
+          <img src={unitedStates} alt="" />
         </SingleActivity>
         <SingleActivity
           mainTitle="United Kingdom"
@@ -31,7 +37,7 @@ const ActivitiesByCountry = () => {
           totalMoney="$1000,00"
           percent="+15%"
         >
-          <img src="/src/assets/united-kingdom.png" />
+          <img src={unitedKingdom} alt="" />
         </SingleActivity>
         <SingleActivity
           mainTitle="China"
@@ -39,7 +45,7 @@ const ActivitiesByCountry = () => {
           totalMoney="$8000,40"
           percent="+50%"
         >
-          <img src="/src/assets/china.png" />
+          <img src={china} alt="" />
         </SingleActivity>
         <SingleActivity
           mainTitle="Canada"
@@ -47,7 +53,7 @@ const ActivitiesByCountry = () => {
           totalMoney="$9000,34"
           percent="+45%"
         >
-          <img src="/src/assets/canada.png" />
+          <img src={canada} alt="" />
         </SingleActivity>
         <SingleActivity
           mainTitle="Germany"
@@ -55,7 +61,7 @@ const ActivitiesByCountry = () => {
           totalMoney="$4000,00"
           percent="-5%"
         >
-          <img src="/src/assets/germany.png" />
+          <img src={germany} alt="" />
         </SingleActivity>
         <SingleActivity
           mainTitle="France"
@@ -63,7 +69,7 @@ const ActivitiesByCountry = () => {
           totalMoney="$500,00"
           percent="-25%"
         >
-          <img src="/src/assets/france.png" />
+          <img src={france} alt="" />
         </SingleActivity>
       </div>
     </div>

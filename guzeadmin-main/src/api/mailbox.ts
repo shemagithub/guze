@@ -120,7 +120,13 @@ export async function sendMailboxMessage(payload: {
   });
   const data = await parseJson<{
     success: boolean;
-    data?: { messageId?: string; savedToSent?: boolean; sentFolder?: string | null };
+    data?: {
+      messageId?: string;
+      savedToSent?: boolean;
+      sentFolder?: string | null;
+      sentUid?: number | null;
+      saveError?: string | null;
+    };
   }>(res);
   return data.data || {};
 }
@@ -142,7 +148,13 @@ export async function replyMailboxMessage(
   });
   const data = await parseJson<{
     success: boolean;
-    data?: { messageId?: string; savedToSent?: boolean; sentFolder?: string | null };
+    data?: {
+      messageId?: string;
+      savedToSent?: boolean;
+      sentFolder?: string | null;
+      sentUid?: number | null;
+      saveError?: string | null;
+    };
   }>(res);
   return data.data || {};
 }

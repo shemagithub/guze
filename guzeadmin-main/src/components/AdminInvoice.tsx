@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { FaPrint } from 'react-icons/fa';
-import guzeLogo from '../../src/assets/img/img-guze-menu-logo.png';
+import guzeLogo from '../assets/img/img-guze-menu-logo.png';
 import { formatMoney } from '../utils/currency';
 
 interface OrderData {

@@ -17,6 +17,7 @@ const HelpDesk = lazy(() => import("./pages/HelpDesk"));
 const Dashboard = lazy(() => import("./pages/Landing"));
 const LandingV2 = lazy(() => import("./pages/LandingV2"));
 const Login = lazy(() => import("./pages/Login"));
+const Verify = lazy(() => import("./pages/Verify"));
 const Hero = lazy(() => import("./pages/Hero"));
 const Notifications = lazy(() => import("./pages/Notifications"));
 const Orders = lazy(() => import("./pages/Orders"));
@@ -62,6 +63,11 @@ const router = createBrowserRouter(
   {
     path: "/login",
     element: <Login />,
+    errorElement: <RouteError />,
+  },
+  {
+    path: "/verify",
+    element: <Verify />,
     errorElement: <RouteError />,
   },
   {

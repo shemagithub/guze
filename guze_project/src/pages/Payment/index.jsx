@@ -5,13 +5,14 @@ import { formatCurrencySync, formatFrw, getSelectedCurrency } from "~components/
 import ProductImageGrid from '~components/gallery/ProductImageGrid';
 import { useAuth } from '~contexts/AuthContext';
 import { navigateToCheckout } from '~utils/checkoutAuth';
+import { buildAuthHeaders, getStoredAuthToken, handleUnauthorizedResponse } from '~utils/authSession';
 import LoadingScreen from '~components/LoadingScreen';
 import { API_BASE_URL, PRODUCT_IMAGE_BASE } from '~config/api';
 
 const Payment = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, token: authToken } = useAuth();
   const [productDetails, setProductDetails] = useState(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [reviews, setReviews] = useState([]);
@@ -190,13 +191,13 @@ const Payment = () => {
 
   useEffect(() => {
     // Load current user's rating for this product if available
-    const token = localStorage.getItem('token');
+    const token = authToken || getStoredAuthToken();
     const productId = productDetails?.id;
     if (!token || !productId) return;
     (async () => {
       try {
         const res = await fetch(`${API_BASE_URL}/products/me/ratings`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          headers: buildAuthHeaders(),
         });
         if (!res.ok) return;
         const data = await res.json();
@@ -207,7 +208,7 @@ const Payment = () => {
         }
       } catch {}
     })();
-  }, [productDetails]);
+  }, [productDetails, authToken]);
 
   useEffect(() => {
     // Fetch product average rating from DB for display
@@ -356,8 +357,14 @@ const Payment = () => {
                         onMouseLeave={() => setHoverRating(0)}
                         onClick={() => {
                           if (ratedLocked || savingReview) return;
-                          if (!isAuthenticated) {
+                          if (!isAuthenticated()) {
                             setReviewMessage('Sign in to leave a review.');
+                            navigate('/login', {
+                              state: {
+                                from: '/payment',
+                                productDetails,
+                              },
+                            });
                             return;
                           }
                           setPendingRating(i);
@@ -383,7 +390,7 @@ const Payment = () => {
                 </div>
               </div>
 
-              {!ratedLocked && pendingRating > 0 && isAuthenticated && (
+              {!ratedLocked && pendingRating > 0 && isAuthenticated() && (
                 <div className="mt-3 rounded-xl border border-[#333B8A]/10 bg-[#FEF7DD]/60 p-3">
                   <label className="mb-1.5 block text-xs font-medium text-[#333B8A]">
                     Share your experience (optional)
@@ -414,24 +421,40 @@ const Payment = () => {
                       onClick={async () => {
                         const productId = productDetails?.id;
                         if (!productId || !pendingRating) return;
+                        if (!isAuthenticated() || !(authToken || getStoredAuthToken())) {
+                          setReviewMessage('Sign in to leave a review.');
+                          navigate('/login', {
+                            state: {
+                              from: '/payment',
+                              productDetails,
+                            },
+                          });
+                          return;
+                        }
                         try {
                           setSavingReview(true);
                           setReviewMessage('');
-                          const token = localStorage.getItem('token');
-                          const headers = token
-                            ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
-                            : { 'Content-Type': 'application/json' };
                           const saveRes = await fetch(`${API_BASE_URL}/products/${productId}/ratings`, {
                             method: 'POST',
-                            headers,
+                            headers: buildAuthHeaders(),
                             body: JSON.stringify({
                               rating: pendingRating,
                               comment: reviewComment.trim() || undefined,
                             }),
                           });
                           if (!saveRes.ok) {
+                            if (handleUnauthorizedResponse(saveRes)) {
+                              setReviewMessage('Your session expired. Please sign in again.');
+                              navigate('/login', {
+                                state: {
+                                  from: '/payment',
+                                  productDetails,
+                                },
+                              });
+                              return;
+                            }
                             const err = await saveRes.json().catch(() => ({}));
-                            throw new Error(err.error || 'Could not save review');
+                            throw new Error(err.error || err.message || 'Could not save review');
                           }
                           setUserRating(pendingRating);
                           setRatedLocked(true);

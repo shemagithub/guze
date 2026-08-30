@@ -111,7 +111,7 @@ const Footer = () => {
   ];
   return (
     <footer className="border-t border-primary/10 bg-white">
-      <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 sm:py-8 md:flex md:items-center md:justify-between lg:px-8">
+      <div className="mx-auto w-full px-3 py-6 sm:px-5 sm:py-8 md:flex md:items-center md:justify-between lg:px-6 xl:px-8">
         <div className="flex flex-col items-center gap-3 md:items-start md:gap-2 md:order-1">
           <p className="text-center md:text-left text-base leading-5 dark:text-secondary text-primary dark:text-secondary max-xl:text-sm">
              Developed and designed by . © {new Date().getFullYear()} {settings?.companyName || "GUZE"}.

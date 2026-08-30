@@ -417,19 +417,81 @@ async function buildRawMessage(mailOptions) {
   });
 }
 
-async function resolveSentMailboxPath(client) {
+async function resolveSentMailboxCandidates(client) {
   const list = await client.list();
-  const bySpecial = list.find((entry) => entry.specialUse === '\\Sent');
-  if (bySpecial) return bySpecial.path;
+  const candidates = [];
+  const seen = new Set();
 
-  const byName = list.find(
-    (entry) =>
-      /^sent(\s|$|\/)/i.test(String(entry.name || '')) ||
-      /(^|\.|\/)sent$/i.test(String(entry.path || ''))
-  );
-  if (byName) return byName.path;
+  const push = (path) => {
+    const key = String(path || '').trim();
+    if (!key) return;
+    const normalized = key.toLowerCase();
+    if (seen.has(normalized)) return;
+    seen.add(normalized);
+    candidates.push(key);
+  };
 
-  return 'Sent';
+  for (const entry of list) {
+    if (entry.specialUse === '\\Sent') push(entry.path);
+  }
+
+  for (const entry of list) {
+    const name = String(entry.name || '');
+    const path = String(entry.path || '');
+    if (
+      /^sent(\s|$|items|mail)?$/i.test(name) ||
+      /(^|[./])sent(\s|$|items|mail)?$/i.test(path) ||
+      /sent items/i.test(name) ||
+      /sent mail/i.test(name)
+    ) {
+      push(entry.path);
+    }
+  }
+
+  // Common provider fallbacks (cPanel / Dovecot / Gmail-style)
+  const delimiter =
+    list.find((entry) => entry.delimiter)?.delimiter ||
+    list.find((entry) => entry.path?.includes('.'))?.delimiter ||
+    '.';
+
+  push('Sent');
+  push('INBOX.Sent');
+  push(`INBOX${delimiter}Sent`);
+  push('Sent Items');
+  push('Sent Messages');
+  push('[Gmail]/Sent Mail');
+
+  return { list, candidates, delimiter };
+}
+
+async function ensureMailboxExists(client, path) {
+  try {
+    await client.mailboxCreate(path);
+  } catch (error) {
+    const message = String(error?.message || error || '').toLowerCase();
+    // Already exists is fine
+    if (
+      message.includes('already') ||
+      message.includes('exists') ||
+      message.includes('duplicate')
+    ) {
+      return;
+    }
+    throw error;
+  }
+}
+
+async function appendRawToMailbox(client, path, raw) {
+  const content = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+  // Prefer object form supported by modern imapflow, then positional fallback
+  try {
+    return await client.append(path, content, {
+      flags: ['\\Seen'],
+      internalDate: new Date(),
+    });
+  } catch {
+    return await client.append(path, content, ['\\Seen'], new Date());
+  }
 }
 
 async function appendMessageToSent(mailOptions) {
@@ -439,9 +501,41 @@ async function appendMessageToSent(mailOptions) {
   });
 
   return withImapClient(async (client) => {
-    const sentFolder = await resolveSentMailboxPath(client);
-    await client.append(sentFolder, raw, ['\\Seen'], new Date());
-    return { savedToSent: true, sentFolder };
+    const { candidates, delimiter } = await resolveSentMailboxCandidates(client);
+    const errors = [];
+
+    for (const path of candidates) {
+      try {
+        const result = await appendRawToMailbox(client, path, raw);
+        return {
+          savedToSent: true,
+          sentFolder: path,
+          uid: result?.uid ?? null,
+        };
+      } catch (error) {
+        errors.push(`${path}: ${error.message || error}`);
+      }
+    }
+
+    // Create a Sent mailbox and retry when none of the known paths worked
+    const createPaths = [`INBOX${delimiter}Sent`, 'Sent', 'INBOX.Sent'];
+    for (const path of createPaths) {
+      try {
+        await ensureMailboxExists(client, path);
+        const result = await appendRawToMailbox(client, path, raw);
+        return {
+          savedToSent: true,
+          sentFolder: path,
+          uid: result?.uid ?? null,
+        };
+      } catch (error) {
+        errors.push(`create/append ${path}: ${error.message || error}`);
+      }
+    }
+
+    throw new Error(
+      `Could not save message to Sent folder. Tried: ${errors.slice(0, 6).join(' | ')}`
+    );
   });
 }
 
@@ -460,6 +554,8 @@ async function deliverOutboundMail(mailOptions) {
 
   let savedToSent = false;
   let sentFolder = null;
+  let sentUid = null;
+  let saveError = null;
   try {
     const saved = await appendMessageToSent({
       ...outbound,
@@ -467,8 +563,10 @@ async function deliverOutboundMail(mailOptions) {
     });
     savedToSent = Boolean(saved?.savedToSent);
     sentFolder = saved?.sentFolder || null;
+    sentUid = saved?.uid ?? null;
   } catch (error) {
-    console.warn('Failed to save outbound message to Sent folder:', error.message);
+    saveError = error.message || 'Failed to save to Sent folder';
+    console.warn('Failed to save outbound message to Sent folder:', saveError);
   }
 
   return {
@@ -476,5 +574,7 @@ async function deliverOutboundMail(mailOptions) {
     messageId: info.messageId,
     savedToSent,
     sentFolder,
+    sentUid,
+    saveError,
   };
 }

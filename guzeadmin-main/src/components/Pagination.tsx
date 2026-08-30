@@ -1,7 +1,5 @@
-import React from "react";
-import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi";
-import GuzeButton from "./GuzeButton";
-import { getPageRange } from "../utils/pagination";
+import { HiOutlineChevronLeft, HiOutlineChevronRight } from 'react-icons/hi';
+import { getPageRange } from '../utils/pagination';
 
 interface PaginationProps {
   currentPage: number;
@@ -10,26 +8,28 @@ interface PaginationProps {
   totalItems?: number;
   pageSize?: number;
   className?: string;
+  compact?: boolean;
 }
 
-const Pagination: React.FC<PaginationProps> = ({
+const Pagination = ({
   currentPage,
   totalPages,
   onPageChange,
   totalItems,
   pageSize,
-  className = "",
-}) => {
+  className = '',
+  compact = false,
+}: PaginationProps) => {
   const safeTotalPages = Math.max(1, totalPages);
   const showSummary =
-    typeof totalItems === "number" && typeof pageSize === "number" && totalItems > 0;
+    typeof totalItems === 'number' && typeof pageSize === 'number' && totalItems > 0;
   const { start, end } =
     showSummary && pageSize
       ? getPageRange(currentPage, pageSize, totalItems)
       : { start: 0, end: 0 };
 
   const getVisiblePages = () => {
-    const delta = 2;
+    const delta = compact ? 1 : 2;
     const range: number[] = [];
     const rangeWithDots: (number | string)[] = [];
 
@@ -46,7 +46,7 @@ const Pagination: React.FC<PaginationProps> = ({
     }
 
     if (currentPage - delta > 2) {
-      rangeWithDots.push(1, "...");
+      rangeWithDots.push(1, '...');
     } else {
       rangeWithDots.push(1);
     }
@@ -54,7 +54,7 @@ const Pagination: React.FC<PaginationProps> = ({
     rangeWithDots.push(...range);
 
     if (currentPage + delta < safeTotalPages - 1) {
-      rangeWithDots.push("...", safeTotalPages);
+      rangeWithDots.push('...', safeTotalPages);
     } else if (safeTotalPages > 1) {
       rangeWithDots.push(safeTotalPages);
     }
@@ -62,70 +62,81 @@ const Pagination: React.FC<PaginationProps> = ({
     return rangeWithDots;
   };
 
+  const navBtnClass =
+    'inline-flex h-9 items-center justify-center gap-1 rounded-full border border-primary/10 bg-white px-3 text-xs font-semibold text-primary transition-colors hover:border-primary/25 hover:bg-primary/5 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-gray-100 disabled:text-gray-400';
+
+  const pageBtnClass = (active: boolean) =>
+    `inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2.5 text-xs font-bold transition-colors ${
+      active
+        ? 'bg-primary text-white shadow-sm'
+        : 'border border-primary/10 bg-white text-primary hover:border-primary/25 hover:bg-primary/5'
+    }`;
+
   return (
-    <div className={`flex flex-col items-stretch gap-3 sm:items-end ${className}`}>
+    <div
+      className={`flex flex-wrap items-center justify-end gap-x-3 gap-y-2 ${className}`.trim()}
+    >
       {showSummary && (
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          Showing <span className="font-medium text-gray-800 dark:text-gray-200">{start}</span>
-          {"–"}
-          <span className="font-medium text-gray-800 dark:text-gray-200">{end}</span> of{" "}
-          <span className="font-medium text-gray-800 dark:text-gray-200">{totalItems}</span>
-          <span className="mx-2 text-gray-400">·</span>
-          Page{" "}
-          <span className="font-medium text-gray-800 dark:text-gray-200">{currentPage}</span> of{" "}
-          <span className="font-medium text-gray-800 dark:text-gray-200">{safeTotalPages}</span>
+        <p className="whitespace-nowrap text-xs text-primary/60 sm:text-sm">
+          <span className="font-medium text-primary">
+            {start}–{end}
+          </span>
+          <span className="mx-1">of</span>
+          <span className="font-medium text-primary">{totalItems}</span>
+          <span className="mx-1.5 text-primary/25">·</span>
+          <span className="hidden sm:inline">Page </span>
+          <span className="font-medium text-primary">{currentPage}</span>
+          <span className="mx-0.5">/</span>
+          <span className="font-medium text-primary">{safeTotalPages}</span>
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
-        <GuzeButton
+      <div className="inline-flex items-center gap-1.5">
+        <button
           type="button"
-          variant="secondary"
-          size="sm"
           disabled={currentPage <= 1}
           onClick={() => onPageChange(currentPage - 1)}
-          className="gap-1.5"
+          className={navBtnClass}
           aria-label="Previous page"
         >
           <HiOutlineChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
-          <span className="hidden sm:inline">Previous</span>
-        </GuzeButton>
+          {!compact && <span className="hidden md:inline">Prev</span>}
+        </button>
 
-        <div className="flex items-center gap-1">
+        <div className="inline-flex items-center gap-1">
           {getVisiblePages().map((page, index) =>
-            page === "..." ? (
-              <span key={`dots-${index}`} className="px-2 text-sm text-gray-500">
-                ...
+            page === '...' ? (
+              <span
+                key={`dots-${index}`}
+                className="px-1 text-xs font-medium text-primary/40"
+              >
+                …
               </span>
             ) : (
-              <GuzeButton
+              <button
                 key={page}
                 type="button"
-                variant={currentPage === page ? "primary" : "secondary"}
-                size="sm"
-                className="min-w-[2.5rem] px-3"
+                className={pageBtnClass(currentPage === page)}
                 onClick={() => onPageChange(page as number)}
                 aria-label={`Page ${page}`}
-                aria-current={currentPage === page ? "page" : undefined}
+                aria-current={currentPage === page ? 'page' : undefined}
               >
                 {page}
-              </GuzeButton>
+              </button>
             )
           )}
         </div>
 
-        <GuzeButton
+        <button
           type="button"
-          variant="secondary"
-          size="sm"
           disabled={currentPage >= safeTotalPages}
           onClick={() => onPageChange(currentPage + 1)}
-          className="gap-1.5"
+          className={navBtnClass}
           aria-label="Next page"
         >
-          <span className="hidden sm:inline">Next</span>
+          {!compact && <span className="hidden md:inline">Next</span>}
           <HiOutlineChevronRight className="h-4 w-4 shrink-0" aria-hidden />
-        </GuzeButton>
+        </button>
       </div>
     </div>
   );

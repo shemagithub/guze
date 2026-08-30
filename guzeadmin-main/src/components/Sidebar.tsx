@@ -33,6 +33,7 @@ import { HiPhoto } from "react-icons/hi2";
 import NavItem from "./NavItem";
 import { useCompanySettings } from "../context/CompanySettingsContext";
 import { toAbsoluteMediaUrl } from "../utils/url";
+import defaultLogo from "../assets/img/img-guze-menu-logo.png";
 
 const iconClass = "text-xl";
 
@@ -43,8 +44,7 @@ const Sidebar = () => {
   const { settings } = useCompanySettings();
 
   const brandName = settings?.companyName || "GUZE";
-  const logoUrl =
-    toAbsoluteMediaUrl(settings?.logoUrl) || "/src/assets/img/img-guze-menu-logo.png";
+  const logoUrl = toAbsoluteMediaUrl(settings?.logoUrl) || defaultLogo;
 
   const social = settings?.socialMedia;
 
@@ -64,7 +64,7 @@ const Sidebar = () => {
       )}
 
       <aside
-        className={`sidebar-panel z-50 flex h-full w-[260px] shrink-0 flex-col bg-primary font-sans text-white transition-transform duration-300 ease-in-out max-xl:fixed max-xl:left-0 max-xl:top-0 max-xl:h-screen xl:relative xl:translate-x-0 ${
+        className={`sidebar-panel z-50 flex w-[260px] shrink-0 flex-col bg-primary font-sans text-white transition-transform duration-300 ease-in-out max-xl:fixed max-xl:inset-y-0 max-xl:left-0 max-xl:h-screen max-xl:max-h-screen xl:sticky xl:top-0 xl:h-full xl:max-h-full xl:self-start xl:translate-x-0 ${
           isSidebarOpen ? "max-xl:translate-x-0" : "max-xl:-translate-x-full"
         }`}
       >
@@ -81,7 +81,7 @@ const Sidebar = () => {
         </div>
 
         {/* Logo */}
-        <div className="flex items-center gap-3 px-6 pb-6 pt-2 xl:pt-8">
+        <div className="shrink-0 flex items-center gap-3 px-6 pb-4 pt-2 xl:pt-6">
           <img
             src={logoUrl}
             alt=""
@@ -94,7 +94,7 @@ const Sidebar = () => {
         </div>
 
         {/* Navigation */}
-        <nav className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden py-6 pb-4">
+        <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden py-4 pb-2">
           <ul className="m-0 flex flex-col gap-0.5 overflow-visible p-0">
             <NavItem to="/" icon={<HiChartBar className={iconClass} />} label="Dashboard" />
             <NavItem
@@ -177,7 +177,7 @@ const Sidebar = () => {
         </nav>
 
         {/* Bottom: settings, logout, social */}
-        <div className="mt-auto border-t border-white/15 px-2 pt-3 pb-6">
+        <div className="mt-auto shrink-0 border-t border-white/15 px-2 pb-5 pt-3">
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             <NavItem
               to="/settings"

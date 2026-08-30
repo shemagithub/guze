@@ -66,7 +66,7 @@ const SearchInput = () => {
       onChange={setValue}
       onSubmit={submit}
       placeholder="Search..."
-      widthClass="w-full max-w-[520px]"
+      widthClass="w-full max-w-none"
     />
   );
 };

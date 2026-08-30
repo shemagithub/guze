@@ -9,6 +9,7 @@ import { LoadingProvider } from './contexts/LoadingContext';
 import GlobalLoadingOverlay from './components/GlobalLoadingOverlay';
 import ProtectedRoute from './components/ProtectedRoute';
 import useScrollToTop from './hooks/useScrollToTop';
+import useGoogleAnalytics from './hooks/useGoogleAnalytics';
 import Chatbot from './components/Chatbot';
 import CustomOrderQuoteReminder from './components/CustomOrderQuoteReminder';
 import CustomOrderPaymentBanner from './components/CustomOrderPaymentBanner';
@@ -60,6 +61,7 @@ const App = () => {
   const [showBounce, setShowBounce] = useState(false);
   
   useScrollToTop();
+  useGoogleAnalytics();
   useGlobalRouteLoading();
   useRegionalPricing();
 

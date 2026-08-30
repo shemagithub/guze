@@ -19,6 +19,7 @@ import HelpCenterService from "../services/helpCenterService";
 import { useCompanySettings } from "../context/CompanySettingsContext";
 import { getCustomSettingsComponent } from "../utils/customSettingsRegistry";
 import { toAbsoluteMediaUrl } from "../utils/url";
+import defaultLogo from "../assets/img/img-guze-menu-logo.png";
 
 // Type definitions
 interface ContactInfoItem {
@@ -1017,7 +1018,7 @@ const Settings = () => {
                           <div className="flex-shrink-0">
                             <div className="w-24 h-24 bg-secondary dark:bg-gray-700 rounded-lg border-2 border-dashed border-primary/30 dark:border-secondary/30 flex items-center justify-center overflow-hidden">
                               <img 
-                                src={toAbsoluteMediaUrl(companyInfo.company_logo_url) || "/src/assets/img/img-guze-menu-logo.png"}
+                                src={toAbsoluteMediaUrl(companyInfo.company_logo_url) || defaultLogo}
                                 alt="Current Logo" 
                                 className="w-full h-full object-contain"
                                 onError={(e) => {

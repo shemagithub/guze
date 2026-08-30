@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
             success: false,
             message: 'Cannot reach backend API through dev proxy',
             proxyTarget,
-            hint: `Ensure ${proxyTarget} is online, or set VITE_PROXY_TARGET=http://localhost:5000 in .env.development and run the local backend.`,
+            hint: `Ensure ${proxyTarget} is online, or set VITE_PROXY_TARGET=http://127.0.0.1:5001 in .env.development and run the local backend (PORT=5001 npm run dev).`,
           })
         )
       })
@@ -67,6 +67,7 @@ export default defineConfig(({ mode }) => {
         '/logoImage': proxyCommon,
         '/memberImage': proxyCommon,
         '/customOrderImage': proxyCommon,
+        '/reviewImage': proxyCommon,
       },
     },
   }

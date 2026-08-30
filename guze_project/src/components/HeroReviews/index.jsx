@@ -53,6 +53,15 @@ function profileImageUrl(filename) {
   return `${PROFILE_IMAGE_BASE}${raw.replace(/^\//, "")}`;
 }
 
+function reviewImageUrl(filename) {
+  if (!filename) return null;
+  const raw = String(filename).trim();
+  if (!raw) return null;
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  if (raw.startsWith("/reviewImage/")) return `${BACKEND_ORIGIN}${raw}`;
+  return `${BACKEND_ORIGIN}/reviewImage/${raw.replace(/^\//, "")}`;
+}
+
 function ReviewerAvatar({ name, src }) {
   const [failed, setFailed] = useState(false);
   const showImage = Boolean(src) && !failed;
@@ -91,6 +100,7 @@ function mapRatingsPayload(data) {
       reviews: data.reviews.map((r) => ({
         ...r,
         profileImageUrl: profileImageUrl(r.profileImage || r.profile_image),
+        reviewImageUrl: reviewImageUrl(r.reviewImage || r.review_image),
       })),
       average: data?.average != null ? Number(data.average) : null,
       count: Number(data?.count) || data.reviews.length,
@@ -104,16 +114,17 @@ function mapRatingsPayload(data) {
     .slice(0, 12)
     .map((r) => {
       const comment = String(r.comment || "").trim();
-      const productTitle = r.title || r.product_title || null;
-      const name = firstPublicName(r.name || r.customer_name);
+      const productTitle = r.title || r.product_title || r.custom_title || null;
+      const name = firstPublicName(r.reviewer_name || r.name || r.customer_name);
       return {
         id: r.id,
         rating: Number(r.rating) || 0,
         comment: comment || null,
-        text: comment || `Rated ${productTitle || "a Guze product"} ${Number(r.rating) || 0}/5`,
+        text: comment || `Rated ${productTitle || "Guze"} ${Number(r.rating) || 0}/5`,
         name,
         productTitle,
         profileImageUrl: profileImageUrl(r.profile_image || r.profileImage),
+        reviewImageUrl: reviewImageUrl(r.review_image || r.reviewImage),
       };
     });
 
@@ -248,7 +259,10 @@ const HeroReviews = () => {
           </blockquote>
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <ReviewerAvatar name={review.name} src={review.profileImageUrl} />
+              <ReviewerAvatar
+                name={review.name}
+                src={review.profileImageUrl || review.reviewImageUrl}
+              />
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-[#333B8A]">{review.name}</p>
                 <p className="truncate text-xs text-gray-500">

@@ -28,7 +28,20 @@ const LoginComponent = () => {
     }
     setLoading(true);
     try {
-      await adminLogin(email, password);
+      const data = await adminLogin(email, password);
+
+      if (data.needsAdminVerification) {
+        navigate("/verify", {
+          replace: true,
+          state: {
+            verifyEmail: data.verifyEmail,
+            adminEmail: email.trim(),
+            message: "Enter the verification code sent to the authorized admin email.",
+          },
+        });
+        return;
+      }
+
       await refresh();
       navigate("/");
     } catch (e: unknown) {

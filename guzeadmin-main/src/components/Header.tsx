@@ -16,6 +16,8 @@ import { useEffect, useState } from "react";
 import { verifyCurrentUser } from "../api/adminUsers";
 import { useCompanySettings } from "../context/CompanySettingsContext";
 import { toAbsoluteMediaUrl } from "../utils/url";
+import defaultLogo from "../assets/img/img-guze-menu-logo.png";
+import defaultProfile from "../assets/profile.jpg";
 
 const Header = () => {
   const dispatch = useAppDispatch();
@@ -40,13 +42,12 @@ const Header = () => {
   const displayRole = user?.role || user?.Role || "Admin";
   const profileImage = user?.profile_image
     ? `https://backend.guzekustomz.com/profileImage/${user.profile_image}`
-    : "/src/assets/profile.jpg";
-  const logo =
-    toAbsoluteMediaUrl(settings?.logoUrl) || "/src/assets/img/img-guze-menu-logo.png";
+    : defaultProfile;
+  const logo = toAbsoluteMediaUrl(settings?.logoUrl) || defaultLogo;
   const brandName = settings?.companyName || "GUZE";
 
   return (
-    <header className="relative border-b border-primary/10 bg-white">
+    <header className="sticky top-0 z-30 shrink-0 border-b border-primary/10 bg-white">
       <div className="flex items-center justify-between px-3 py-3 sm:px-6 sm:py-4 lg:px-9 lg:py-5">
         <button
           type="button"
@@ -71,7 +72,7 @@ const Header = () => {
           </span>
         </Link>
 
-        <div className="mx-2 hidden min-w-0 max-w-xl flex-1 lg:block xl:mx-4">
+        <div className="mx-2 hidden min-w-0 flex-1 lg:block xl:mx-6">
           <SearchInput />
         </div>
 

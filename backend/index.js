@@ -118,6 +118,17 @@ if (!fs.existsSync(customOrderImageDir)) {
     console.error('Error creating customOrderImage directory:', err);
   }
 }
+
+// Ensure reviewImage folder exists
+const reviewImageDir = path.join(process.cwd(), 'reviewImage');
+if (!fs.existsSync(reviewImageDir)) {
+  try {
+    fs.mkdirSync(reviewImageDir);
+    console.log('Created reviewImage directory');
+  } catch (err) {
+    console.error('Error creating reviewImage directory:', err);
+  }
+}
 if (!fs.existsSync(memberImageDir)) {
   try {
     fs.mkdirSync(memberImageDir);
@@ -1148,6 +1159,7 @@ app.use('/heroImage', express.static(heroImageDir));
 
 // Serve static files for custom order images
 app.use('/customOrderImage', express.static(customOrderImageDir));
+app.use('/reviewImage', express.static(reviewImageDir));
 
 // Body parsing middleware - only for non-multipart requests
 app.use(express.json({ limit: '50mb' }));

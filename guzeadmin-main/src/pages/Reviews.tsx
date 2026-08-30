@@ -9,11 +9,12 @@ import { ExportDropdown, GuzeAddButton, GuzeSearchField, GuzeSortPanel, PanelRad
 import { exportTableData, type ExportFormat } from "../utils/exportFile";
 import { formatFrw } from "../utils/currency";
 import { useConfirmDialog } from "../hooks/useConfirmDialog";
+import { deleteProductRating, fetchAllRatings, ratingDisplayImage, ratingDisplayTitle, type ProductRatingRow } from "../api/reviews";
 
 interface ProductRating {
   id: number;
   user_id: number;
-  product_id: number;
+  product_id: number | null;
   rating: number;
   comment?: string | null;
   created_at: string;
@@ -31,6 +32,29 @@ interface ProductRating {
   };
 }
 
+function mapRatingRow(rating: ProductRatingRow): ProductRating {
+  return {
+    id: rating.id,
+    user_id: rating.user_id,
+    product_id: rating.product_id,
+    rating: rating.rating,
+    comment: rating.comment || null,
+    created_at: rating.created_at,
+    updated_at: rating.updated_at,
+    product: {
+      title: ratingDisplayTitle(rating),
+      price: Number(rating.price) || 0,
+      frontimage: ratingDisplayImage(rating) || "",
+      material: rating.material || undefined,
+      size: rating.size || undefined,
+    },
+    user: {
+      name: rating.reviewer_name || rating.name || "Customer",
+      email: rating.email || "",
+    },
+  };
+}
+
 const Reviews = () => {
   const [ratings, setRatings] = useState<ProductRating[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,44 +68,11 @@ const Reviews = () => {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const { confirm, confirmDialog } = useConfirmDialog();
 
-  const API_BASE_URL = 'https://backend.guzekustomz.com/api';
-
-  useEffect(() => {
-    fetchAllRatings();
-  }, []);
-
-  const fetchAllRatings = async () => {
+  const fetchAllRatingsList = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${API_BASE_URL}/products/ratings`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch ratings');
-      }
-      const data = await response.json();
-      
-      // Transform the backend data to match our interface
-      const transformedRatings: ProductRating[] = data.ratings.map((rating: any) => ({
-        id: rating.id,
-        user_id: rating.user_id,
-        product_id: rating.product_id,
-        rating: rating.rating,
-        comment: rating.comment || null,
-        created_at: rating.created_at,
-        updated_at: rating.updated_at,
-        product: {
-          title: rating.title,
-          price: rating.price,
-          frontimage: rating.frontimage,
-          material: rating.material,
-          size: rating.size,
-        },
-        user: {
-          name: rating.name,
-          email: rating.email,
-        }
-      }));
-
-      setRatings(transformedRatings);
+      const data = await fetchAllRatings();
+      setRatings(data.map(mapRatingRow));
     } catch (err) {
       setError('Error fetching ratings');
       console.error('Error fetching ratings:', err);
@@ -89,6 +80,10 @@ const Reviews = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchAllRatingsList();
+  }, []);
 
   const handleDelete = async (id: number) => {
     const ok = await confirm({
@@ -101,15 +96,8 @@ const Reviews = () => {
     if (!ok) return;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/products/ratings/${id}`, {
-        method: 'DELETE',
-      });
-
-      if (response.ok) {
-        setRatings(prev => prev.filter(rating => rating.id !== id));
-      } else {
-        setError('Failed to delete rating');
-      }
+      await deleteProductRating(id);
+      setRatings(prev => prev.filter(rating => rating.id !== id));
     } catch (err) {
       setError('Error deleting rating');
       console.error('Error deleting rating:', err);
@@ -295,7 +283,7 @@ const Reviews = () => {
                             <div className="flex-shrink-0 h-12 w-12">
                               <img
                                 className="h-12 w-12 rounded-lg object-cover"
-                                src={`https://backend.guzekustomz.com/productImage/${rating.product.frontimage}`}
+                                src={rating.product.frontimage || undefined}
                                 alt={rating.product.title}
                                 onError={(e) => {
                                   e.currentTarget.src = 'https://via.placeholder.com/48x48?text=No+Image';
@@ -408,7 +396,7 @@ const Reviews = () => {
                   <div className="flex items-center">
                     <img
                       className="h-16 w-16 rounded-lg object-cover mr-4"
-                      src={`https://backend.guzekustomz.com/productImage/${selectedRating.product.frontimage}`}
+                      src={selectedRating.product.frontimage || undefined}
                       alt={selectedRating.product.title}
                       onError={(e) => {
                         e.currentTarget.src = 'https://via.placeholder.com/64x64?text=No+Image';

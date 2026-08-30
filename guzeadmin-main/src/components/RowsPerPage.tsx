@@ -1,43 +1,51 @@
-﻿// *********************
-// Role of the component: Rows per page component that displays the number of rows per page
-// Name of the component: RowsPerPage.tsx
-// Developer: Aleksandar Kuzmanovic
-// Version: 1.0
-// Component call: <RowsPerPage />
-// Input parameters: no input parameters
-// Output: RowsPerPage component that displays the number of rows per page
-// *********************
-
 interface RowsPerPageProps {
   value?: number;
   onChange?: (value: number) => void;
+  options?: number[];
+  className?: string;
 }
 
-const RowsPerPage: React.FC<RowsPerPageProps> = ({ value = 10, onChange }) => {
+const DEFAULT_OPTIONS = [10, 20, 30, 50, 100];
+
+const RowsPerPage = ({
+  value = 10,
+  onChange,
+  options = DEFAULT_OPTIONS,
+  className = '',
+}: RowsPerPageProps) => {
   const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newValue = parseInt(e.target.value);
-    if (onChange) {
-      onChange(newValue);
-    }
+    const newValue = parseInt(e.target.value, 10);
+    onChange?.(newValue);
   };
 
   return (
-    <div className="flex gap-2 items-center">
-      <p className="dark:text-secondary text-primary text-lg font-normal">Rows per page:</p>
+    <label
+      className={`inline-flex items-center gap-2 whitespace-nowrap text-sm text-primary ${className}`.trim()}
+    >
+      <span className="font-medium text-primary/70">
+        <span className="sm:hidden">Rows</span>
+        <span className="hidden sm:inline">Rows per page</span>
+      </span>
       <select
-        className="w-24 h-8 dark:bg-primary-dark bg-secondary border border-gray-600 dark:text-secondary text-primary outline-0 pl-3 pr-8 cursor-pointer hover:border-gray-500"
+        className="h-9 min-w-[4.25rem] cursor-pointer appearance-none rounded-full border border-primary/15 bg-secondary bg-[length:12px] bg-[right_0.75rem_center] bg-no-repeat px-3.5 pr-8 text-sm font-semibold text-primary outline-none transition-colors hover:border-primary/30 focus:border-primary/40 focus:ring-2 focus:ring-primary/15"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%232c2c6c'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E\")",
+        }}
         name="rows"
         id="rows"
         value={value}
         onChange={handleChange}
+        aria-label="Rows per page"
       >
-        <option value="10">10</option>
-        <option value="20">20</option>
-        <option value="30">30</option>
-        <option value="50">50</option>
-        <option value="100">100</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
       </select>
-    </div>
+    </label>
   );
 };
+
 export default RowsPerPage;

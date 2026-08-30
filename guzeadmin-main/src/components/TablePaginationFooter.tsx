@@ -1,5 +1,5 @@
-import RowsPerPage from "./RowsPerPage";
-import Pagination from "./Pagination";
+import RowsPerPage from './RowsPerPage';
+import Pagination from './Pagination';
 
 export interface TablePaginationFooterProps {
   currentPage: number;
@@ -9,6 +9,8 @@ export interface TablePaginationFooterProps {
   onPageChange: (page: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
   className?: string;
+  compact?: boolean;
+  pageSizeOptions?: number[];
 }
 
 const TablePaginationFooter = ({
@@ -18,7 +20,9 @@ const TablePaginationFooter = ({
   pageSize,
   onPageChange,
   onPageSizeChange,
-  className = "",
+  className = '',
+  compact = false,
+  pageSizeOptions,
 }: TablePaginationFooterProps) => {
   if (totalItems <= 0) {
     return null;
@@ -30,14 +34,21 @@ const TablePaginationFooter = ({
   };
 
   return (
-    <div className={`guze-page-footer ${className}`.trim()}>
-      <RowsPerPage value={pageSize} onChange={handlePageSizeChange} />
+    <div
+      className={`guze-page-footer ${compact ? 'guze-page-footer--compact' : ''} ${className}`.trim()}
+    >
+      <RowsPerPage
+        value={pageSize}
+        onChange={handlePageSizeChange}
+        options={pageSizeOptions}
+      />
       <Pagination
         currentPage={currentPage}
         totalPages={totalPages}
         totalItems={totalItems}
         pageSize={pageSize}
         onPageChange={onPageChange}
+        compact={compact}
       />
     </div>
   );

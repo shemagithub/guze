@@ -326,38 +326,97 @@ async function ensureProductRatingsTable() {
     `CREATE TABLE IF NOT EXISTS product_ratings (
       id INT AUTO_INCREMENT PRIMARY KEY,
       user_id INT NOT NULL,
-      product_id INT NOT NULL,
+      product_id INT NULL,
       rating TINYINT NOT NULL,
       comment TEXT NULL,
+      review_image VARCHAR(255) NULL,
+      custom_title VARCHAR(255) NULL,
+      reviewer_name VARCHAR(120) NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY uniq_user_product (user_id, product_id),
       INDEX idx_product_id (product_id),
       CONSTRAINT fk_rating_user FOREIGN KEY (user_id) REFERENCES users(id)
-        ON DELETE CASCADE ON UPDATE CASCADE,
-      CONSTRAINT fk_rating_product FOREIGN KEY (product_id) REFERENCES products(id)
         ON DELETE CASCADE ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`
   );
 
-  // Existing installs created the table without comment — add it safely
-  try {
+  await migrateProductRatingsSchema();
+}
+
+async function migrateProductRatingsSchema() {
+  const addColumn = async (name, definition) => {
     const [cols] = await pool.query(
       `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
        WHERE TABLE_SCHEMA = DATABASE()
          AND TABLE_NAME = 'product_ratings'
-         AND COLUMN_NAME = 'comment'`
+         AND COLUMN_NAME = ?`,
+      [name]
     );
     if (!cols.length) {
+      await pool.query(`ALTER TABLE product_ratings ADD COLUMN ${name} ${definition}`);
+    }
+  };
+
+  try {
+    await addColumn('comment', 'TEXT NULL AFTER rating');
+    await addColumn('review_image', 'VARCHAR(255) NULL AFTER comment');
+    await addColumn('custom_title', 'VARCHAR(255) NULL AFTER review_image');
+    await addColumn('reviewer_name', 'VARCHAR(120) NULL AFTER custom_title');
+  } catch (e) {
+    if (e.code !== 'ER_DUP_FIELDNAME') {
+      console.warn('product_ratings column migration:', e.message);
+    }
+  }
+
+  try {
+    const [col] = await pool.query(
+      `SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'product_ratings'
+         AND COLUMN_NAME = 'product_id'
+       LIMIT 1`
+    );
+    if (col[0]?.IS_NULLABLE === 'NO') {
+      const [fks] = await pool.query(
+        `SELECT CONSTRAINT_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+         WHERE TABLE_SCHEMA = DATABASE()
+           AND TABLE_NAME = 'product_ratings'
+           AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+           AND CONSTRAINT_NAME = 'fk_rating_product'`
+      );
+      if (fks.length) {
+        await pool.query('ALTER TABLE product_ratings DROP FOREIGN KEY fk_rating_product');
+      }
+      try {
+        await pool.query('ALTER TABLE product_ratings DROP INDEX uniq_user_product');
+      } catch {
+        // legacy installs may not have this index
+      }
+      await pool.query('ALTER TABLE product_ratings MODIFY product_id INT NULL');
+    }
+
+    const [fkCheck] = await pool.query(
+      `SELECT CONSTRAINT_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+       WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'product_ratings'
+         AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+         AND CONSTRAINT_NAME = 'fk_rating_product'`
+    );
+    if (!fkCheck.length) {
       await pool.query(
-        'ALTER TABLE product_ratings ADD COLUMN comment TEXT NULL AFTER rating'
+        `ALTER TABLE product_ratings
+         ADD CONSTRAINT fk_rating_product
+         FOREIGN KEY (product_id) REFERENCES products(id)
+         ON DELETE SET NULL ON UPDATE CASCADE`
       );
     }
   } catch (e) {
-    if (e.code !== 'ER_DUP_FIELDNAME') {
-      console.warn('product_ratings comment migration:', e.message);
-    }
+    console.warn('product_ratings nullable migration:', e.message);
   }
+}
+
+function isAdminUser(req) {
+  return String(req.user?.role || req.user?.Role || '').toLowerCase() === 'admin';
 }
 
 function sanitizeReviewComment(raw) {
@@ -376,6 +435,11 @@ function firstPublicName(full) {
   return `${parts[0]} ${parts[1][0]}.`;
 }
 
+function resolveAuthUserId(user) {
+  if (!user) return null;
+  return user.id ?? user.ID ?? user.Name ?? null;
+}
+
 export async function addProductRating(req, res) {
   try {
     const { id } = req.params; // product id
@@ -384,7 +448,7 @@ export async function addProductRating(req, res) {
     const value = Math.max(1, Math.min(5, parseInt(rating, 10) || 0));
     if (!value) return res.status(400).json({ error: 'Valid rating (1-5) is required.' });
 
-    const userId = req.user?.id;
+    const userId = resolveAuthUserId(req.user);
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
 
     const reviewComment = sanitizeReviewComment(comment);
@@ -434,7 +498,7 @@ export async function getProductAverageRating(req, res) {
 
 export async function listUserRatings(req, res) {
   try {
-    const userId = req.user?.id;
+    const userId = resolveAuthUserId(req.user);
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
 
     await ensureProductRatingsTable();
@@ -463,11 +527,13 @@ export async function getPublicProductReviews(req, res) {
     const limit = Math.min(24, Math.max(1, parseInt(String(req.query.limit || '12'), 10) || 12));
 
     const [withComments] = await pool.query(
-      `SELECT pr.id, pr.rating, pr.comment, pr.created_at, pr.updated_at,
-              p.id AS product_id, p.title AS product_title,
+      `SELECT pr.id, pr.rating, pr.comment, pr.review_image, pr.custom_title, pr.reviewer_name,
+              pr.created_at, pr.updated_at,
+              p.id AS product_id,
+              COALESCE(p.title, pr.custom_title) AS product_title,
               u.name AS customer_name, u.profile_image AS profile_image
        FROM product_ratings pr
-       JOIN products p ON p.id = pr.product_id
+       LEFT JOIN products p ON p.id = pr.product_id
        JOIN users u ON u.id = pr.user_id
        WHERE pr.rating >= 4
          AND pr.comment IS NOT NULL
@@ -480,11 +546,13 @@ export async function getPublicProductReviews(req, res) {
     let rows = withComments;
     if (rows.length < 2) {
       const [starsOnly] = await pool.query(
-        `SELECT pr.id, pr.rating, pr.comment, pr.created_at, pr.updated_at,
-                p.id AS product_id, p.title AS product_title,
+        `SELECT pr.id, pr.rating, pr.comment, pr.review_image, pr.custom_title, pr.reviewer_name,
+                pr.created_at, pr.updated_at,
+                p.id AS product_id,
+                COALESCE(p.title, pr.custom_title) AS product_title,
                 u.name AS customer_name, u.profile_image AS profile_image
          FROM product_ratings pr
-         JOIN products p ON p.id = pr.product_id
+         LEFT JOIN products p ON p.id = pr.product_id
          JOIN users u ON u.id = pr.user_id
          WHERE pr.rating >= 4
          ORDER BY pr.updated_at DESC
@@ -500,15 +568,17 @@ export async function getPublicProductReviews(req, res) {
 
     const reviews = rows.map((r) => {
       const comment = String(r.comment || '').trim();
+      const displayName = firstPublicName(r.reviewer_name || r.customer_name);
       return {
         id: r.id,
         rating: Number(r.rating) || 0,
         comment: comment || null,
         text:
           comment ||
-          `Rated ${r.product_title || 'a Guze product'} ${Number(r.rating) || 0}/5`,
-        name: firstPublicName(r.customer_name),
+          `Rated ${r.product_title || 'Guze'} ${Number(r.rating) || 0}/5`,
+        name: displayName,
         profileImage: r.profile_image || null,
+        reviewImage: r.review_image || null,
         productTitle: r.product_title || null,
         productId: r.product_id,
         createdAt: r.created_at,
@@ -534,12 +604,14 @@ export async function getAllProductRatings(req, res) {
     await ensureProductRatingsTable();
 
     const [rows] = await pool.query(
-      `SELECT pr.id, pr.user_id, pr.product_id, pr.rating, pr.comment, pr.created_at, pr.updated_at,
+      `SELECT pr.id, pr.user_id, pr.product_id, pr.rating, pr.comment,
+              pr.review_image, pr.custom_title, pr.reviewer_name,
+              pr.created_at, pr.updated_at,
               p.title, p.price, p.frontimage, p.material, p.size,
               u.name, u.email, u.profile_image
        FROM product_ratings pr
-       JOIN products p ON p.id = pr.product_id
-       JOIN users u ON u.id = pr.user_id
+       LEFT JOIN products p ON p.id = pr.product_id
+       LEFT JOIN users u ON u.id = pr.user_id
        ORDER BY pr.created_at DESC`
     );
 
@@ -583,5 +655,120 @@ export async function deleteProductRating(req, res) {
   } catch (err) {
     console.error('Error deleting product rating:', err);
     res.status(500).json({ error: 'Failed to delete rating.' });
+  }
+}
+
+export async function createAdminReview(req, res) {
+  try {
+    if (!isAdminUser(req)) {
+      return res.status(403).json({ error: 'Admin access required.' });
+    }
+
+    const userId = resolveAuthUserId(req.user);
+    if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+
+    const rawProductId = req.body?.productId;
+    const productId = rawProductId ? parseInt(String(rawProductId), 10) : null;
+    const customTitle = String(req.body?.customTitle || '').trim().slice(0, 255);
+    const reviewerName = String(req.body?.reviewerName || req.user?.name || req.user?.Name || '').trim().slice(0, 120);
+    const value = Math.max(1, Math.min(5, parseInt(req.body?.rating, 10) || 0));
+    const reviewComment = sanitizeReviewComment(req.body?.comment);
+    const reviewImage = req.file?.filename || null;
+
+    if (!value) return res.status(400).json({ error: 'Valid rating (1-5) is required.' });
+    if (!productId && !customTitle && !reviewImage) {
+      return res.status(400).json({
+        error: 'Add a custom title, upload a review image, or link a catalog product.',
+      });
+    }
+
+    if (productId) {
+      const [products] = await pool.query('SELECT id FROM products WHERE id = ? LIMIT 1', [productId]);
+      if (!products.length) {
+        return res.status(404).json({ error: 'Selected product was not found.' });
+      }
+    }
+
+    await ensureProductRatingsTable();
+
+    const [result] = await pool.query(
+      `INSERT INTO product_ratings
+         (user_id, product_id, rating, comment, review_image, custom_title, reviewer_name)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        productId || null,
+        value,
+        reviewComment,
+        reviewImage,
+        productId ? null : customTitle || null,
+        reviewerName || null,
+      ]
+    );
+
+    res.status(201).json({
+      message: 'Review created',
+      id: result.insertId,
+      rating: value,
+    });
+  } catch (err) {
+    console.error('Error creating admin review:', err);
+    res.status(500).json({ error: 'Failed to create review.' });
+  }
+}
+
+export async function updateAdminReview(req, res) {
+  try {
+    if (!isAdminUser(req)) {
+      return res.status(403).json({ error: 'Admin access required.' });
+    }
+
+    const { id } = req.params;
+    const [existingRows] = await pool.query('SELECT * FROM product_ratings WHERE id = ? LIMIT 1', [id]);
+    if (!existingRows.length) {
+      return res.status(404).json({ error: 'Review not found.' });
+    }
+    const existing = existingRows[0];
+
+    const rawProductId = req.body?.productId;
+    const hasProductId = rawProductId !== undefined && rawProductId !== null && String(rawProductId).trim() !== '';
+    const productId = hasProductId ? parseInt(String(rawProductId), 10) : null;
+    const customTitle = String(req.body?.customTitle ?? existing.custom_title ?? '').trim().slice(0, 255);
+    const reviewerName = String(req.body?.reviewerName ?? existing.reviewer_name ?? '').trim().slice(0, 120);
+    const value = Math.max(1, Math.min(5, parseInt(req.body?.rating ?? existing.rating, 10) || 0));
+    const reviewComment = sanitizeReviewComment(req.body?.comment ?? existing.comment);
+    const reviewImage = req.file?.filename || existing.review_image || null;
+
+    if (!value) return res.status(400).json({ error: 'Valid rating (1-5) is required.' });
+
+    if (productId) {
+      const [products] = await pool.query('SELECT id FROM products WHERE id = ? LIMIT 1', [productId]);
+      if (!products.length) {
+        return res.status(404).json({ error: 'Selected product was not found.' });
+      }
+    }
+
+    await ensureProductRatingsTable();
+
+    await pool.query(
+      `UPDATE product_ratings
+       SET product_id = ?, rating = ?, comment = ?, review_image = ?, custom_title = ?, reviewer_name = ?,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [
+        productId,
+        value,
+        reviewComment,
+        reviewImage,
+        productId ? null : customTitle || null,
+        reviewerName || null,
+        id,
+      ]
+    );
+
+    res.json({ message: 'Review updated', id: Number(id), rating: value });
+  } catch (err) {
+    console.error('Error updating admin review:', err);
+    res.status(500).json({ error: 'Failed to update review.' });
   }
 }

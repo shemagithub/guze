@@ -79,6 +79,7 @@ export default defineConfig(({ mode }) => {
         '/logoImage': proxyCommon,
         '/memberImage': proxyCommon,
         '/customOrderImage': proxyCommon,
+        '/reviewImage': proxyCommon,
       },
     },
   }

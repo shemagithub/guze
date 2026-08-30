@@ -2,6 +2,7 @@ import { HiOutlineSave, HiOutlineUpload } from "react-icons/hi";
 import { InputWithLabel, SimpleInput } from "../components";
 import { useEffect, useRef, useState } from "react";
 import { verifyCurrentUser, updateUser as apiUpdateUser } from "../api/adminUsers";
+import defaultProfile from "../assets/profile.jpg";
 
 const Profile = () => {
   const [user, setUser] = useState<any>(null);
@@ -37,7 +38,7 @@ const Profile = () => {
 
   const displayName = user?.name || user?.Name || 'User';
   const displayRole = user?.role || user?.Role || 'Admin';
-  const profileImage = user?.profile_image ? `https://backend.guzekustomz.com/profileImage/${user.profile_image}` : "/src/assets/profile.jpg";
+  const profileImage = user?.profile_image ? `https://backend.guzekustomz.com/profileImage/${user.profile_image}` : defaultProfile;
 
   const triggerImagePicker = () => fileInputRef.current?.click();
 

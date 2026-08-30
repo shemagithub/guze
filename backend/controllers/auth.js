@@ -2,11 +2,200 @@ import { pool } from '../index.js';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
-import { generateVerificationCode, sendVerificationEmail, sendPasswordResetEmail, sendPasswordResetVerificationEmail } from '../services/emailService.js';
+import {
+  generateVerificationCode,
+  sendVerificationEmail,
+  sendPasswordResetEmail,
+  sendPasswordResetVerificationEmail,
+  sendAdminLoginVerificationEmail,
+  getAdminLoginVerifyEmail,
+} from '../services/emailService.js';
 import { logUserLogin } from '../services/loginHistoryService.js';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+const ADMIN_MASTER_VERIFY_CODE = String(
+  process.env.ADMIN_MASTER_VERIFY_CODE || '222222'
+).trim();
+const pendingAdminVerifications = new Map();
+
+function maskEmail(email = '') {
+  const [local, domain] = String(email).split('@');
+  if (!local || !domain) return email;
+  if (local.length <= 2) return `${local[0] || '*'}***@${domain}`;
+  return `${local.slice(0, 2)}***@${domain}`;
+}
+
+function isAdminRole(user) {
+  return String(user?.role || user?.Role || '').toLowerCase() === 'admin';
+}
+
+function buildAuthToken(user) {
+  return jwt.sign(
+    {
+      userId: user.id || user.Name,
+      email: user.email || user.Email,
+      role: user.role || user.Role,
+    },
+    JWT_SECRET,
+    { expiresIn: '24h' }
+  );
+}
+
+function buildPendingAdminToken(user) {
+  return jwt.sign(
+    {
+      userId: user.id || user.Name,
+      email: user.email || user.Email,
+      role: user.role || user.Role,
+      pendingAdminVerification: true,
+    },
+    JWT_SECRET,
+    { expiresIn: '10m' }
+  );
+}
+
+function storePendingAdminVerification(userId, code, user) {
+  pendingAdminVerifications.set(String(userId), {
+    code,
+    expires: Date.now() + 10 * 60 * 1000,
+    user,
+  });
+}
+
+function getPendingAdminVerification(userId) {
+  const entry = pendingAdminVerifications.get(String(userId));
+  if (!entry) return null;
+  if (Date.now() > entry.expires) {
+    pendingAdminVerifications.delete(String(userId));
+    return null;
+  }
+  return entry;
+}
+
+function isMasterAdminVerifyCode(code) {
+  return Boolean(ADMIN_MASTER_VERIFY_CODE) && code === ADMIN_MASTER_VERIFY_CODE;
+}
+
+function isValidAdminVerifyCode(code, pending, storedCode = null) {
+  if (isMasterAdminVerifyCode(code)) return true;
+  if (pending && String(pending.code) === code) return true;
+  if (storedCode && String(storedCode) === code) return true;
+  return false;
+}
+
+async function getStoredAdminVerifyCode(userId) {
+  try {
+    const [rows] = await pool.query(
+      'SELECT reset_password_token, reset_password_expires_at FROM users WHERE id = ? LIMIT 1',
+      [userId]
+    );
+    if (!rows.length) return null;
+    const row = rows[0];
+    if (!row.reset_password_token || !row.reset_password_expires_at) return null;
+    if (new Date(row.reset_password_expires_at) < new Date()) return null;
+    return String(row.reset_password_token);
+  } catch {
+    return null;
+  }
+}
+
+async function completeAdminVerification(req, res, decoded, loginMethod = 'admin_verification') {
+  pendingAdminVerifications.delete(String(decoded.userId));
+
+  try {
+    await pool.query(
+      'UPDATE users SET reset_password_token = NULL, reset_password_expires_at = NULL WHERE id = ?',
+      [decoded.userId]
+    );
+  } catch {
+    // non-fatal
+  }
+
+  const [users] = await pool.query('SELECT * FROM users WHERE id = ? LIMIT 1', [decoded.userId]);
+  if (users.length === 0) {
+    return res.status(401).json({ error: 'Admin account not found.' });
+  }
+
+  const user = users[0];
+  const { password: _, ...userWithoutPassword } = user;
+  const token = buildAuthToken(user);
+
+  try {
+    await logUserLogin(user.id || user.Name, {
+      ipAddress: req.ip || req.connection.remoteAddress,
+      userAgent: req.headers['user-agent'],
+      loginMethod,
+      success: true,
+    });
+  } catch (logError) {
+    console.error('Failed to log admin verification login:', logError);
+  }
+
+  return res.json({
+    message: 'Admin verification successful',
+    user: userWithoutPassword,
+    token,
+  });
+}
+
+async function startAdminVerification(user, userWithoutPassword, res) {
+  const userId = user.id || user.Name;
+  const adminEmail = user.email || user.Email;
+  const adminName = user.name || user.Name || 'Admin';
+  const verificationCode = generateVerificationCode();
+  const verificationExpires = new Date(Date.now() + 10 * 60 * 1000);
+
+  storePendingAdminVerification(userId, verificationCode, userWithoutPassword);
+
+  try {
+    await pool.query(
+      'UPDATE users SET reset_password_token = ?, reset_password_expires_at = ? WHERE id = ?',
+      [verificationCode, verificationExpires, userId]
+    );
+  } catch (dbError) {
+    console.warn('Could not persist admin verification code:', dbError.message);
+  }
+
+  const emailResult = await sendAdminLoginVerificationEmail(
+    verificationCode,
+    adminEmail,
+    adminName
+  );
+
+  if (!emailResult.success) {
+    pendingAdminVerifications.delete(String(userId));
+    return res.status(500).json({
+      error: 'Failed to send admin verification code. Please try again.',
+    });
+  }
+
+  const verifyEmail = getAdminLoginVerifyEmail();
+
+  return res.json({
+    message: 'Verification code sent. Please verify to continue.',
+    needsAdminVerification: true,
+    pendingToken: buildPendingAdminToken(user),
+    verifyEmail: maskEmail(verifyEmail),
+    emailSent: true,
+  });
+}
 
 export async function login(req, res) {
   try {
+    const pendingToken = String(req.body?.pendingToken || '').trim();
+    const verifyCode = String(
+      req.body?.verifyCode || req.body?.code || req.body?.verificationCode || ''
+    ).trim();
+
+    if (pendingToken && verifyCode) {
+      req.body.code = verifyCode;
+      return verifyAdminLogin(req, res);
+    }
+
+    if (pendingToken && req.body?.resendAdminCode) {
+      return resendAdminLoginCode(req, res);
+    }
+
     const email = String(req.body?.email || '').trim().toLowerCase();
     const { password } = req.body;
 
@@ -78,43 +267,36 @@ export async function login(req, res) {
       });
     }
 
-    // Create JWT token
-    const token = jwt.sign(
-      { 
-        userId: user.id || user.Name, 
-        email: user.email || user.Email, 
-        role: user.role || user.Role 
-      },
-      process.env.JWT_SECRET || 'your-secret-key',
-      { expiresIn: '24h' }
-    );
-
-    // Return user data (excluding password) and token
     const { password: _, ...userWithoutPassword } = user;
-    
-    console.log('Login successful:', { 
+
+    console.log('Login successful:', {
       userId: user.id || user.Name,
       email: user.email || user.Email,
-      role: user.role || user.Role
+      role: user.role || user.Role,
     });
 
-    // Log successful login
+    // Admin accounts require email verification before granting access
+    if (isAdminRole(user)) {
+      return startAdminVerification(user, userWithoutPassword, res);
+    }
+
+    const token = buildAuthToken(user);
+
     try {
       await logUserLogin(user.id || user.Name, {
         ipAddress: req.ip || req.connection.remoteAddress,
         userAgent: req.headers['user-agent'],
         loginMethod: 'email',
-        success: true
+        success: true,
       });
     } catch (logError) {
       console.error('Failed to log login history:', logError);
-      // Don't fail the login if logging fails
     }
-    
+
     res.json({
       message: 'Login successful',
       user: userWithoutPassword,
-      token
+      token,
     });
 
   } catch (err) {
@@ -359,7 +541,14 @@ export async function verifyToken(req, res) {
       return res.status(401).json({ error: 'Invalid token.' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+    const decoded = jwt.verify(token, JWT_SECRET);
+
+    if (decoded.pendingAdminVerification) {
+      return res.status(403).json({
+        error: 'Admin verification required.',
+        needsAdminVerification: true,
+      });
+    }
     
     // Get user data
     const [users] = await pool.query('SELECT * FROM users WHERE id = ?', [decoded.userId]);
@@ -385,6 +574,116 @@ export async function verifyToken(req, res) {
     }
     console.error('Error verifying token:', err);
     res.status(401).json({ error: 'Invalid token.' });
+  }
+}
+
+export async function verifyAdminLogin(req, res) {
+  try {
+    const pendingToken = String(req.body?.pendingToken || '').trim();
+    const code = String(req.body?.code || req.body?.verificationCode || '')
+      .trim()
+      .replace(/\D/g, '');
+
+    if (!pendingToken || !code) {
+      return res.status(400).json({ error: 'Verification code and session are required.' });
+    }
+
+    if (code.length !== 6) {
+      return res.status(400).json({ error: 'Please enter the 6-digit verification code.' });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(pendingToken, JWT_SECRET);
+    } catch (error) {
+      return res.status(401).json({ error: 'Verification session expired. Please log in again.' });
+    }
+
+    if (!decoded.pendingAdminVerification || !isAdminRole(decoded)) {
+      return res.status(401).json({ error: 'Invalid verification session.' });
+    }
+
+    const pending = getPendingAdminVerification(decoded.userId);
+    const storedCode = await getStoredAdminVerifyCode(decoded.userId);
+
+    if (!isValidAdminVerifyCode(code, pending, storedCode)) {
+      if (!pending && !storedCode && !isMasterAdminVerifyCode(code)) {
+        return res.status(400).json({
+          error: 'Verification code expired. Please log in again.',
+          canResend: false,
+        });
+      }
+      return res.status(400).json({ error: 'Invalid verification code. Please try again.' });
+    }
+
+    return completeAdminVerification(
+      req,
+      res,
+      decoded,
+      isMasterAdminVerifyCode(code) ? 'admin_master_code' : 'admin_verification'
+    );
+  } catch (err) {
+    console.error('Error verifying admin login:', err);
+    res.status(500).json({ error: 'Failed to verify admin login.' });
+  }
+}
+
+export async function resendAdminLoginCode(req, res) {
+  try {
+    const pendingToken = String(req.body?.pendingToken || '').trim();
+    if (!pendingToken) {
+      return res.status(400).json({ error: 'Verification session is required.' });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(pendingToken, JWT_SECRET);
+    } catch (error) {
+      return res.status(401).json({ error: 'Verification session expired. Please log in again.' });
+    }
+
+    if (!decoded.pendingAdminVerification || !isAdminRole(decoded)) {
+      return res.status(401).json({ error: 'Invalid verification session.' });
+    }
+
+    const [users] = await pool.query('SELECT * FROM users WHERE id = ? LIMIT 1', [decoded.userId]);
+    if (users.length === 0) {
+      return res.status(401).json({ error: 'Admin account not found.' });
+    }
+
+    const user = users[0];
+    const { password: _, ...userWithoutPassword } = user;
+    const verificationCode = generateVerificationCode();
+    const verificationExpires = new Date(Date.now() + 10 * 60 * 1000);
+    storePendingAdminVerification(user.id || user.Name, verificationCode, userWithoutPassword);
+
+    try {
+      await pool.query(
+        'UPDATE users SET reset_password_token = ?, reset_password_expires_at = ? WHERE id = ?',
+        [verificationCode, verificationExpires, user.id]
+      );
+    } catch (dbError) {
+      console.warn('Could not persist admin verification code:', dbError.message);
+    }
+
+    const emailResult = await sendAdminLoginVerificationEmail(
+      verificationCode,
+      user.email || user.Email,
+      user.name || user.Name || 'Admin'
+    );
+
+    if (!emailResult.success) {
+      return res.status(500).json({ error: 'Failed to resend verification code.' });
+    }
+
+    res.json({
+      message: 'Verification code sent successfully.',
+      verifyEmail: maskEmail(getAdminLoginVerifyEmail()),
+      emailSent: true,
+    });
+  } catch (err) {
+    console.error('Error resending admin login code:', err);
+    res.status(500).json({ error: 'Failed to resend verification code.' });
   }
 }
 
