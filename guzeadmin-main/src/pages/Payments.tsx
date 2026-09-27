@@ -43,15 +43,35 @@ const Payments = () => {
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [syncNote, setSyncNote] = useState("");
   const syncInFlightRef = useRef(false);
+  const authFailedRef = useRef(false);
+
+  const markAuthFailed = useCallback(() => {
+    if (authFailedRef.current) return;
+    authFailedRef.current = true;
+    try {
+      localStorage.removeItem("token");
+    } catch {
+      /* ignore */
+    }
+    setSyncNote("Session expired — please log in again.");
+    window.setTimeout(() => {
+      window.location.assign("/login");
+    }, 400);
+  }, []);
 
   const loadWallet = async () => {
+    if (authFailedRef.current) return;
     try {
       setWalletLoading(true);
       setWalletError("");
       const data = await getWallet();
       setWallet(data);
     } catch (e: unknown) {
-      setWalletError(e instanceof Error ? e.message : "Could not load wallet");
+      const msg = e instanceof Error ? e.message : "Could not load wallet";
+      if (/401|session expired|log in again|unauthorized/i.test(msg)) {
+        markAuthFailed();
+      }
+      setWalletError(msg);
       setWallet(null);
     } finally {
       setWalletLoading(false);
@@ -60,6 +80,7 @@ const Payments = () => {
 
   const loadTransactions = useCallback(
     async ({ syncPending = false, silent = false }: { syncPending?: boolean; silent?: boolean } = {}) => {
+      if (authFailedRef.current) return;
       try {
         if (!silent) setTxLoading(true);
         setTxError("");
@@ -81,16 +102,20 @@ const Payments = () => {
         }
         setLastSyncedAt(new Date());
       } catch (e: unknown) {
-        setTxError(e instanceof Error ? e.message : "Failed to load transactions");
+        const msg = e instanceof Error ? e.message : "Failed to load transactions";
+        if (/401|session expired|log in again|unauthorized/i.test(msg) || (e as { status?: number })?.status === 401) {
+          markAuthFailed();
+        }
+        setTxError(msg);
       } finally {
         if (!silent) setTxLoading(false);
       }
     },
-    [txType, page, pageSize]
+    [txType, page, pageSize, markAuthFailed]
   );
 
   const runAutoSync = useCallback(async () => {
-    if (syncInFlightRef.current) return;
+    if (authFailedRef.current || syncInFlightRef.current) return;
     syncInFlightRef.current = true;
     setSyncing(true);
     try {
@@ -101,13 +126,15 @@ const Payments = () => {
         await loadWallet();
       }
       setLastSyncedAt(new Date());
-    } catch {
-      /* keep polling on next interval */
+    } catch (e: unknown) {
+      if ((e as { status?: number })?.status === 401 || /401|session expired|log in again|unauthorized/i.test(String((e as Error)?.message || ""))) {
+        markAuthFailed();
+      }
     } finally {
       setSyncing(false);
       syncInFlightRef.current = false;
     }
-  }, [loadTransactions]);
+  }, [loadTransactions, markAuthFailed]);
 
   useEffect(() => {
     loadWallet();
@@ -119,20 +146,25 @@ const Payments = () => {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
+      if (authFailedRef.current) return;
       if (document.visibilityState === "visible") {
         runAutoSync();
       }
     }, AUTO_SYNC_MS);
 
-    const onFocus = () => runAutoSync();
+    const onFocus = () => {
+      if (!authFailedRef.current) runAutoSync();
+    };
     window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") runAutoSync();
-    });
+    const onVis = () => {
+      if (document.visibilityState === "visible" && !authFailedRef.current) runAutoSync();
+    };
+    document.addEventListener("visibilitychange", onVis);
 
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVis);
     };
   }, [runAutoSync]);
 
@@ -246,7 +278,7 @@ const Payments = () => {
           ) : wallet ? (
             <>
               <p className="mt-4 text-3xl font-bold tracking-tight text-gray-900">
-                {formatMoney(wallet.balance, wallet.currency)}
+                {formatMoney(Number(wallet.balance ?? 0), wallet.currency || "RWF")}
               </p>
               <dl className="mt-4 space-y-1 text-sm text-gray-600">
                 <div className="flex justify-between gap-4">

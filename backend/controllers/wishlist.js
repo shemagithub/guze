@@ -1,9 +1,10 @@
 import { pool } from '../index.js';
 import { authenticateToken } from './users.js';
+import { resolveAuthUserId } from '../utils/authUser.js';
 
 export async function listWishlist(req, res) {
   try {
-    const userId = req.user?.id;
+    const userId = resolveAuthUserId(req.user);
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
 
     const [rows] = await pool.query(
@@ -23,7 +24,7 @@ export async function listWishlist(req, res) {
 
 export async function addToWishlist(req, res) {
   try {
-    const userId = req.user?.id;
+    const userId = resolveAuthUserId(req.user);
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
 
     const { productId } = req.body || {};
@@ -43,7 +44,7 @@ export async function addToWishlist(req, res) {
 
 export async function removeFromWishlist(req, res) {
   try {
-    const userId = req.user?.id;
+    const userId = resolveAuthUserId(req.user);
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
 
     const { productId } = req.params;

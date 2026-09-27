@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface ImageWithFallbackProps {
   src: string;
@@ -20,6 +20,11 @@ const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
   const [hasError, setHasError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  useEffect(() => {
+    setHasError(false);
+    setIsLoading(true);
+  }, [src]);
+
   const handleLoad = () => {
     setIsLoading(false);
     setHasError(false);
@@ -29,6 +34,17 @@ const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
     setIsLoading(false);
     setHasError(true);
   };
+
+  if (!src) {
+    return (
+      <div className={`${fallbackClassName} ${className} flex items-center justify-center`}>
+        <div className="text-xs text-center">
+          <div className="text-gray-400 mb-1">📷</div>
+          {fallbackText}
+        </div>
+      </div>
+    );
+  }
 
   if (hasError) {
     return (
@@ -49,15 +65,17 @@ const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
         </div>
       )}
       <img
+        key={src}
         src={src}
         alt={alt}
         className={`${className} ${isLoading ? 'opacity-0' : 'opacity-100'} transition-opacity duration-200`}
         onLoad={handleLoad}
         onError={handleError}
         loading="lazy"
+        decoding="async"
       />
     </div>
   );
 };
 
-export default ImageWithFallback; 
+export default ImageWithFallback;

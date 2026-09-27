@@ -2,6 +2,12 @@ import { pool } from '../db.js';
 import fs from 'fs';
 import path from 'path';
 import { sendCustomOrderStatusChangeEmail, sendCustomOrderConfirmationEmail, sendCustomOrderAdminNotificationEmail, sendCustomOrderQuoteEmail, sendCustomOrderPaymentReceivedEmail, buildCustomOrderReceiptAttachment } from '../services/emailService.js';
+import {
+  notifyCustomOrderQuote,
+  notifyCustomOrderStatus,
+  notifyUser,
+  resolveUserIdByEmail,
+} from '../services/notificationService.js';
 
 const VALID_STATUSES = ['pending', 'reviewing', 'awaiting_payment', 'in_progress', 'completed', 'cancelled'];
 
@@ -163,6 +169,25 @@ export async function applyCustomOrderPaymentSuccess(customOrderId, { manual = f
     }
   }
 
+  (async () => {
+    const uid =
+      updatedOrder?.user_id ||
+      (await resolveUserIdByEmail(updatedOrder?.email));
+    if (!uid) return;
+    await notifyUser({
+      userId: uid,
+      type: 'custom_order_payment',
+      title: 'Custom order payment received',
+      body: `Payment for custom order #${customOrderId} was received. Thank you!`,
+      entityType: 'custom_order',
+      entityId: customOrderId,
+      data: { screen: 'Profile', tab: 'custom', customOrderId },
+    });
+    if (oldStatus !== updatedOrder?.status) {
+      await notifyCustomOrderStatus(uid, updatedOrder, oldStatus, updatedOrder.status);
+    }
+  })().catch(() => {});
+
   return updatedOrder;
 }
 
@@ -314,6 +339,18 @@ export async function createCustomOrder(req, res) {
     // If no images from query but we have uploaded images, use those
     if (order.images.length === 0 && uploadedImages.length > 0) {
       order.images = uploadedImages;
+    }
+
+    if (user_id || order.user_id) {
+      notifyUser({
+        userId: user_id || order.user_id,
+        type: 'custom_order_placed',
+        title: 'Custom order submitted',
+        body: `We received your custom order #${order.id}. We'll review it and get back to you.`,
+        entityType: 'custom_order',
+        entityId: order.id,
+        data: { screen: 'Profile', tab: 'custom', customOrderId: order.id },
+      }).catch(() => {});
     }
 
     // Send confirmation email to customer (fire and forget)
@@ -596,6 +633,16 @@ export async function updateCustomOrderStatus(req, res) {
       }
     }
 
+    (async () => {
+      if (oldStatus === status) return;
+      const uid =
+        updatedOrder.user_id ||
+        (await resolveUserIdByEmail(updatedOrder.email));
+      if (uid) {
+        await notifyCustomOrderStatus(uid, updatedOrder, oldStatus, status);
+      }
+    })().catch(() => {});
+
     res.json({
       success: true,
       message: 'Custom order status updated successfully',
@@ -741,6 +788,22 @@ export async function quoteCustomOrder(req, res) {
         })
         .catch((e) => console.error('Quote email error:', e));
     }
+
+    (async () => {
+      const uid =
+        updatedOrder?.user_id ||
+        (await resolveUserIdByEmail(updatedOrder?.email));
+      if (uid) {
+        await notifyCustomOrderQuote(
+          uid,
+          updatedOrder,
+          updatedOrder?.quoted_price
+        );
+        if (oldStatus !== 'awaiting_payment') {
+          await notifyCustomOrderStatus(uid, updatedOrder, oldStatus, 'awaiting_payment');
+        }
+      }
+    })().catch(() => {});
 
     if (oldStatus !== 'awaiting_payment' && updatedOrder?.email) {
       sendCustomOrderStatusChangeEmail(updatedOrder, oldStatus, 'awaiting_payment').catch(() => {});

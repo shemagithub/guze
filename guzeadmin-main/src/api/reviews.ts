@@ -47,7 +47,9 @@ export function ratingDisplayImage(row: ProductRatingRow) {
 }
 
 export async function fetchAllRatings() {
-  const res = await fetch(`${API_BASE_URL}/products/ratings`);
+  const res = await fetch(`${API_BASE_URL}/products/ratings`, {
+    headers: getAuthHeaders(false),
+  });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Failed to fetch ratings');
   return (data.ratings || []) as ProductRatingRow[];

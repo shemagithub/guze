@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Product, ProductReorder, ProductStatus, productAPI } from "../utils/api";
 import ImageWithFallback from "./ImageWithFallback";
 import { getProductImageUrl } from "../utils/imageUtils";
@@ -116,7 +116,7 @@ const ProductTable: React.FC<ProductTableProps> = ({
                   <div className="guze-table-avatar">
                     {product.frontimage ? (
                       <ImageWithFallback
-                        src={getProductImageUrl(product.frontimage) || ""}
+                        src={getProductImageUrl(product.frontimage, product.updated_at || product.id) || ""}
                         alt={product.title}
                         className="h-full w-full object-cover"
                         fallbackText=""

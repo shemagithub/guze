@@ -1,0 +1,69 @@
+================================================================================
+  GUZE BACKEND — cPanel Node.js upload
+  API URL: https://b.guzekustomz.com
+================================================================================
+
+WHAT IS IN THIS ZIP
+  Node.js API source (run npm install on server).
+  Does NOT include .env (secrets) or node_modules.
+
+UPLOAD STEPS
+  1. Upload guze-backend-cpanel.zip to your Node.js app folder on cPanel.
+  2. Extract so index.js is in the application root.
+  3. Copy .env.example → .env and fill in ALL values below.
+  4. cPanel → Setup Node.js App:
+       Application startup file: index.js
+       Node.js version: 18 or 20
+  5. Click "Run NPM Install"
+  6. Restart the application
+
+REQUIRED .env (create from .env.example)
+  MYSQL_HOST=localhost
+  MYSQL_USER=guzebalw_guzekustomz
+  MYSQL_PASSWORD=<your-db-password>
+  MYSQL_DATABASE=guzebalw_guze
+  MYSQL_PORT=3306
+
+  JWT_SECRET=<long-random-string>
+
+  BACKEND_PUBLIC_URL=https://b.guzekustomz.com
+  STOREFRONT_URL=https://guzekustomz.com
+
+  EMAIL_HOST=guzekustomz.com
+  EMAIL_PORT=465
+  EMAIL_SECURE=true
+  EMAIL_USER=info@guzekustomz.com
+  EMAIL_PASSWORD=<mailbox-password>
+  IMAP_HOST=localhost
+  IMAP_PORT=993
+  IMAP_SECURE=true
+  MAIL_FROM=info@guzekustomz.com
+  # If localhost IMAP fails, use IMAP_HOST=guzekustomz.com instead
+
+MAILBOX ("ImapFlow is not a constructor")
+  Upload deploy/guze-mailbox-fix.zip → replace services/mailboxService.js
+  then: npm install imapflow mailparser && Restart Node app
+
+  ADMIN_EMAIL=guzekustomz@gmail.com
+  ADMIN_LOGIN_VERIFY_EMAIL=rhemankunda@gmail.com
+
+  XENTRIPAY_API_KEY=<your-key>
+  XENTRIPAY_API_BASE=https://xentripay.com
+
+CART FIX (if /api/cart returns 500)
+  1. Redeploy this zip and RESTART the Node.js app (required).
+  2. Or in phpMyAdmin run: sql/fix_cart_items.sql
+  3. Retry Add to Cart while logged in.
+  4. If still 500, open Network tab → /api/cart response JSON
+     and check the "details" field (MySQL error message).
+
+VERIFY
+  - https://b.guzekustomz.com/ shows backend running message
+  - https://b.guzekustomz.com/api/hero returns JSON
+  - In app folder: npm run test:mail (optional, SSH/terminal)
+
+SECURITY
+  - Never commit or share .env
+  - Never put .env inside this zip
+
+================================================================================

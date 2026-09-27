@@ -173,6 +173,11 @@ const Sidebar = () => {
               icon={<HiOutlineEnvelope className={iconClass} />}
               label="Email"
             />
+            <NavItem
+              to="/mobile-app"
+              icon={<HiOutlineDevicePhoneMobile className={iconClass} />}
+              label="Mobile App"
+            />
           </ul>
         </nav>
 

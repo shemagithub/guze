@@ -94,7 +94,9 @@ const ArtworkImageViewer = ({
       {...frameHandlers}
     >
       <div className="guze-art-frame-inner overflow-hidden select-none">
-        {list.map((src, i) => (
+        {list.map((src, i) => {
+          const shouldLoad = i === index || i === 0;
+          return (
           <button
             key={`${src}-${i}`}
             type="button"
@@ -108,14 +110,18 @@ const ArtworkImageViewer = ({
             tabIndex={i === index ? 0 : -1}
           >
             <img
-              src={src}
+              src={shouldLoad ? src : undefined}
+              data-src={src}
               alt={`${title} ${i + 1}`}
               className={`h-full w-full ${objectClass} p-2 pointer-events-none`}
               draggable={false}
+              loading={i === index ? 'eager' : 'lazy'}
               decoding={i === index ? 'sync' : 'async'}
+              fetchPriority={i === index ? 'high' : 'low'}
             />
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {onSlideClick && (

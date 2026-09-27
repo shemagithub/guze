@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 // @ts-ignore
 import CompanySettingsService from "../services/companySettingsService";
-import { getStoredToken } from "../utils/auth";
+import { getStoredToken, setStoredToken } from "../utils/auth";
 
 type SocialLink = { username?: string; url?: string; phone?: string };
 type CompanySettings = {
@@ -76,13 +76,24 @@ export const CompanySettingsProvider = ({ children }: { children: any }) => {
   };
 
   const refresh = async () => {
-    const token = getStoredToken();
+    let token = getStoredToken();
     try {
       setLoading(true);
       setError(null);
-      const resp = token
-        ? await CompanySettingsService.getCompanyProfile()
-        : await CompanySettingsService.getPublicBasic();
+      let resp;
+      try {
+        resp = token
+          ? await CompanySettingsService.getCompanyProfile()
+          : await CompanySettingsService.getPublicBasic();
+      } catch (e: any) {
+        if (token && (e?.status === 401 || String(e?.message || "").includes("401"))) {
+          setStoredToken(null);
+          token = null;
+          resp = await CompanySettingsService.getPublicBasic();
+        } else {
+          throw e;
+        }
+      }
       const mapped = token ? mapResponseToSettings(resp) : mapPublicResponseToSettings(resp);
       setSettings(mapped);
     } catch (e: any) {

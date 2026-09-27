@@ -1,3 +1,4 @@
+import { mediaUrl } from "../config/api";
 import { HiOutlineSave, HiOutlineUpload } from "react-icons/hi";
 import { InputWithLabel, SimpleInput } from "../components";
 import { useEffect, useRef, useState } from "react";
@@ -38,7 +39,7 @@ const Profile = () => {
 
   const displayName = user?.name || user?.Name || 'User';
   const displayRole = user?.role || user?.Role || 'Admin';
-  const profileImage = user?.profile_image ? `https://backend.guzekustomz.com/profileImage/${user.profile_image}` : defaultProfile;
+  const profileImage = user?.profile_image ? mediaUrl(`profileImage/${user.profile_image}`) || defaultProfile : defaultProfile;
 
   const triggerImagePicker = () => fileInputRef.current?.click();
 

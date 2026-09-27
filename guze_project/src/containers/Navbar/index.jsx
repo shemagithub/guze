@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { FaHeart, FaShoppingCart, FaEllipsisH, FaUser, FaTrash, FaHome, FaCog, FaPalette, FaStore, FaEnvelope } from 'react-icons/fa';
+import { FaHeart, FaShoppingCart, FaEllipsisH, FaUser, FaTrash } from 'react-icons/fa';
 import Logo from "~assets/img/img-guze-menu-logo.png";
 import img1 from "~assets/img/img-gitanu-png.png";
 import { toast } from 'react-hot-toast';
@@ -27,6 +27,7 @@ import {
 import { handleUnauthorizedResponse } from '~utils/authSession';
 import BlueSmokeLoader from '~components/BlueSmokeLoader';
 import { navigateToCheckout } from '~utils/checkoutAuth';
+import MobileBottomNav from '~components/MobileBottomNav';
 
 const Navbar = () => {
   // Resolve relative media paths to backend host
@@ -222,11 +223,11 @@ const Navbar = () => {
 
 
   const navLinks = [
-    { name: "Home", path: "/", icon: FaHome },
-    { name: "Services", path: "/services", icon: FaCog },
-    { name: "Art Gallery", path: "/artgallery", icon: FaPalette },
-    { name: "Store", path: "/store", icon: FaStore },
-    { name: "Contact", path: "/contact", icon: FaEnvelope },
+    { name: "Home", path: "/" },
+    { name: "Services", path: "/services" },
+    { name: "Art Gallery", path: "/artgallery" },
+    { name: "Store", path: "/store" },
+    { name: "Contact", path: "/contact" },
   ];
 
   const [wishlistItems, setWishlistItems] = useState([]);
@@ -1319,91 +1320,12 @@ const Navbar = () => {
         </div>
       </nav>
 
-      {/* Mobile Bottom Navigation */}
-      <nav 
-        className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-[9999] xl:hidden"
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          width: '100%',
-          willChange: 'transform',
-          transform: 'translateZ(0)',
-          WebkitTransform: 'translateZ(0)',
-          backfaceVisibility: 'hidden',
-          WebkitBackfaceVisibility: 'hidden',
-          paddingBottom: 'env(safe-area-inset-bottom)',
-          paddingLeft: 'env(safe-area-inset-left)',
-          paddingRight: 'env(safe-area-inset-right)',
-          overflow: 'visible',
-          pointerEvents: 'auto',
-          WebkitOverflowScrolling: 'touch'
-        }}
-      >
-        <div className="flex items-center py-2 px-2">
-          <div className="flex justify-around items-center flex-1">
-          {navLinks.map((link) => {
-            const IconComponent = link.icon;
-            const isProfile = link.path === '/profile';
-            const isActive = isProfile 
-              ? (location.pathname === '/profile' || (!isAuthenticated() && location.pathname === '/login'))
-              : location.pathname === link.path;
-            
-            return (
-            <button 
-                key={link.path}
-                onClick={() => {
-                  if (isProfile) {
-                    handleProfileClick();
-                  } else {
-                    handleNavClick(link.path);
-                  }
-                }}
-                className={`flex flex-col items-center justify-center py-2 px-3 min-w-0 flex-1 relative ${
-                  isActive 
-                    ? 'text-[#2c2c6c]' 
-                    : 'text-gray-500 hover:text-gray-700'
-                } transition-colors duration-200`}
-              >
-                {isProfile && isAuthenticated() && user?.profile_image ? (
-                  <img 
-                    src={`${BACKEND_ORIGIN}/profileImage/${user.profile_image}`}
-                    alt="Profile"
-                    className={`w-6 h-6 rounded-full object-cover mb-1 ${isActive ? 'ring-2 ring-[#2c2c6c]' : ''}`}
-                  />
-                ) : (
-                  <IconComponent className={`text-lg mb-1 ${isActive ? 'text-[#2c2c6c]' : 'text-gray-500'}`} />
-                )}
-                <span className="text-xs font-medium truncate">{link.name}</span>
-                {isActive && (
-                  <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-8 h-1 bg-[#2c2c6c] rounded-full"></div>
-                )}
-            </button>
-            );
-          })}
-          </div>
-
-          {/* Profile button placed on the right side of bottom nav */}
-          <div className="ml-2 pr-1">
-            <button
-              onClick={handleProfileClick}
-              className="p-2 bg-white rounded-full hover:bg-gray-50 shadow-sm border border-gray-100"
-              aria-label={isAuthenticated() ? 'Open profile' : 'Login'}
-            >
-              {isAuthenticated() && user?.profile_image ? (
-                <img
-                  src={`${BACKEND_ORIGIN}/profileImage/${user.profile_image}`}
-                  alt="Profile"
-                  className="w-7 h-7 rounded-full object-cover"
-                />
-              ) : (
-                <FaUser className="text-gray-700 text-base" />
-              )}
-            </button>
-          </div>
-        </div>
-    </nav>
+      {/* Mobile Bottom Navigation — matches Guze app pill tab bar */}
+      <MobileBottomNav
+        isAuthenticated={isAuthenticated()}
+        user={user}
+        onProfileClick={handleProfileClick}
+      />
     </>
   );
 };

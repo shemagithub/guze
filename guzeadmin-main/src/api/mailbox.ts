@@ -50,14 +50,26 @@ async function parseJson<T>(res: Response): Promise<T> {
 
 export async function getMailboxStatus() {
   const res = await fetch(`${API_BASE_URL}/mailbox/status`, { headers: getAuthHeaders() });
-  const data = await parseJson<{ success: boolean; data: { imap: string; smtp: string; user: string } }>(res);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || data.error || 'Could not connect to mailbox');
+  }
+  if (data.success === false) {
+    const err = new Error(data.message || 'Could not connect to mailbox');
+    (err as Error & { hint?: string }).hint = data.hint;
+    throw err;
+  }
   return data.data;
 }
 
 export async function listMailboxFolders() {
   const res = await fetch(`${API_BASE_URL}/mailbox/folders`, { headers: getAuthHeaders() });
-  const data = await parseJson<{ success: boolean; data: MailboxFolder[] }>(res);
-  return data.data;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Failed to list folders');
+  }
+  // Soft failure still returns fallback INBOX
+  return (data.data || []) as MailboxFolder[];
 }
 
 export async function listMailboxMessages(params: {
@@ -75,17 +87,22 @@ export async function listMailboxMessages(params: {
   const res = await fetch(`${API_BASE_URL}/mailbox/messages?${query.toString()}`, {
     headers: getAuthHeaders(),
   });
-  const data = await parseJson<{
-    success: boolean;
-    data: {
-      folder: string;
-      page: number;
-      limit: number;
-      total: number;
-      messages: MailboxMessageSummary[];
-    };
-  }>(res);
-  return data.data;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Failed to fetch messages');
+  }
+  if (data.success === false) {
+    const err = new Error(data.message || 'Failed to fetch messages');
+    (err as Error & { hint?: string }).hint = data.hint;
+    throw err;
+  }
+  return data.data as {
+    folder: string;
+    page: number;
+    limit: number;
+    total: number;
+    messages: MailboxMessageSummary[];
+  };
 }
 
 export async function getMailboxMessage(uid: number, folder = 'INBOX') {

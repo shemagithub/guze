@@ -8,6 +8,7 @@ import Image5 from "~assets/img/dancer.png";
 import { Link, useNavigate } from "react-router-dom";
 import BlueSmokeLoader from "~components/BlueSmokeLoader";
 import HeroReviews from "~components/HeroReviews";
+import OptimizedImage from "~components/OptimizedImage";
 import { useImageFrameControls } from "~hooks/useImageFrameControls";
 import { API_BASE_URL, PRODUCT_IMAGE_BASE, GALLERY_IMAGE_BASE, HERO_IMAGE_BASE, BACKEND_ORIGIN } from '~config/api';
 
@@ -383,9 +384,10 @@ const HeroSection = () => {
                 <div className="absolute bottom-2 w-[80%] h-6 bg-black/10 
                   blur-xl rounded-full transform scale-x-[0.9]"></div>
                 {/* Product Image */}
-                <img
+                <OptimizedImage
                   src={slide.image}
                   alt={slide.title}
+                  priority={slide.id === current}
                   className={`w-[70%] sm:w-[90%] h-[160px] sm:h-[220px] md:h-[320px] 
                     object-contain object-center
                     transform -rotate-[12deg] hover:-rotate-[8deg] 

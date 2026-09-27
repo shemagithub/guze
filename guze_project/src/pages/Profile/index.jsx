@@ -8,7 +8,6 @@ import { getLoginHistory, getLoginStats } from '~api/loginHistoryService.js';
 import { toast } from 'react-hot-toast';
 import { countries } from '~components/form/Paymentinformation.jsx';
 import { formatCurrencySync, formatFrw, getSelectedCurrency, currencies } from "~components/CurrencySelector";
-import LoadingScreen from '~components/LoadingScreen';
 import BlueSmokeLoader from '~components/BlueSmokeLoader';
 import OrderProgress from '~components/OrderProgress';
 import CustomOrderPayModal, {
@@ -236,20 +235,21 @@ const ProfilePage = () => {
   const [myRatedProducts, setMyRatedProducts] = useState([]);
   const [isLoadingMyRatings, setIsLoadingMyRatings] = useState(false);
   
-  // User data states
-  const [userData, setUserData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // User data states — seed from auth so the page never blocks on a full-page loader
+  const [userData, setUserData] = useState(user || null);
   const [error, setError] = useState('');
   
   // Edit mode states
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({
-    name: '',
-    email: '',
-    phone: ''
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.phone || ''
   });
   const [profilePicture, setProfilePicture] = useState(null);
-  const [profilePicturePreview, setProfilePicturePreview] = useState(null);
+  const [profilePicturePreview, setProfilePicturePreview] = useState(
+    user?.profile_image ? `${BACKEND_ORIGIN}/profileImage/${user.profile_image}` : null
+  );
 
   // Security states
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -324,6 +324,20 @@ const ProfilePage = () => {
     fetchCustomOrders();
   }, []);
 
+  // If auth user arrives after mount (or before API), paint profile immediately
+  useEffect(() => {
+    if (!user) return;
+    setUserData((prev) => prev || user);
+    setEditForm((prev) => ({
+      name: prev.name || user.name || '',
+      email: prev.email || user.email || '',
+      phone: prev.phone || user.phone || '',
+    }));
+    if (user.profile_image) {
+      setProfilePicturePreview((prev) => prev || `${BACKEND_ORIGIN}/profileImage/${user.profile_image}`);
+    }
+  }, [user]);
+
   useEffect(() => {
     const openPayOrderId = location.state?.openPayOrderId;
     if (!openPayOrderId || isLoadingCustomOrders) return;
@@ -388,9 +402,9 @@ const ProfilePage = () => {
 
   const fetchUserData = async () => {
     try {
-      setLoading(true);
       const response = await getUserProfile();
       setUserData(response.user);
+      setError('');
       
       // Initialize edit form with current user data
       setEditForm({
@@ -422,10 +436,11 @@ const ProfilePage = () => {
       }
     } catch (error) {
       console.error('Error fetching user data:', error);
-      setError('Failed to load user data');
-      toast.error('Failed to load profile data');
-    } finally {
-      setLoading(false);
+      // Keep showing auth/cached user data; only hard-fail if we have nothing to render
+      if (!user && !userData) {
+        setError('Failed to load user data');
+      }
+      toast.error('Failed to refresh profile data');
     }
   };
 
@@ -780,7 +795,7 @@ const ProfilePage = () => {
 
     try {
       const updateData = {
-        id: userData.id,
+        id: (userData || user)?.id,
         name: editForm.name,
         email: editForm.email,
         phone: editForm.phone,
@@ -896,23 +911,12 @@ const ProfilePage = () => {
   };
 
 
-  // Loading state
-  if (loading) {
-    return (
-      <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-6 sm:pb-8 px-3 sm:px-4 md:px-6">
-        <div className="max-w-[1440px] mx-auto">
-          <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-            <LoadingScreen text="Loading profile..." />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Loading state removed — profile renders immediately from auth user / cached data
 
-  // Error state
-  if (error) {
+  // Error state (only when we have nothing to show)
+  if (error && !userData && !user) {
     return (
-      <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-6 sm:pb-8 px-3 sm:px-4 md:px-6">
+      <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-28 sm:pb-24 md:pb-28 xl:pb-8 px-3 sm:px-4 md:px-6">
         <div className="max-w-[1440px] mx-auto">
           <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
         <div className="text-center">
@@ -931,9 +935,9 @@ const ProfilePage = () => {
   }
 
   // If no user data, show error
-  if (!userData) {
+  if (!userData && !user) {
     return (
-      <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-6 sm:pb-8 px-3 sm:px-4 md:px-6">
+      <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-28 sm:pb-24 md:pb-28 xl:pb-8 px-3 sm:px-4 md:px-6">
         <div className="max-w-[1440px] mx-auto">
           <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
             <div className="text-center">
@@ -944,6 +948,8 @@ const ProfilePage = () => {
       </div>
     );
   }
+
+  const profileUser = userData || user;
 
   // Calculate pagination for cart items
   const totalPages = Math.ceil(cartItems.length / ITEMS_PER_PAGE);
@@ -965,7 +971,7 @@ const ProfilePage = () => {
   const currentReviews = reviews.slice(startIndexReviews, endIndexReviews);
 
   return (
-    <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-6 sm:pb-8 px-3 sm:px-4 md:px-6">
+    <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-28 sm:pb-24 md:pb-28 xl:pb-8 px-3 sm:px-4 md:px-6">
       <div className="max-w-[1440px] mx-auto">
         {/* Profile Header */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
@@ -973,7 +979,7 @@ const ProfilePage = () => {
             <div className="col-span-1 sm:col-span-2 flex justify-center sm:justify-start">
               <div className="relative">
                 <img
-                  src={profilePicturePreview || userData.profile_image ? `${BACKEND_ORIGIN}/profileImage/${userData.profile_image}` : Profile}
+                  src={profilePicturePreview || (profileUser.profile_image ? `${BACKEND_ORIGIN}/profileImage/${profileUser.profile_image}` : Profile)}
                   alt="Profile"
                   className="w-20 h-20 rounded-full border-2 border-gray-200 object-cover"
                 />
@@ -1033,12 +1039,12 @@ const ProfilePage = () => {
                         onClick={() => {
                           setIsEditing(false);
                           setEditForm({
-                            name: userData.name || '',
-                            email: userData.email || '',
-                            phone: userData.phone || ''
+                            name: profileUser.name || '',
+                            email: profileUser.email || '',
+                            phone: profileUser.phone || ''
                           });
                           setProfilePicture(null);
-                          setProfilePicturePreview(userData.profile_image ? `${BACKEND_ORIGIN}/profileImage/${userData.profile_image}` : null);
+                          setProfilePicturePreview(profileUser.profile_image ? `${BACKEND_ORIGIN}/profileImage/${profileUser.profile_image}` : null);
                         }}
                         className="w-full sm:w-auto bg-gray-500 text-white px-4 py-2 rounded-full text-sm font-semibold hover:bg-gray-600 transition-colors flex items-center justify-center gap-2 shadow-sm"
                       >
@@ -1049,10 +1055,10 @@ const ProfilePage = () => {
                 </form>
               ) : (
                 <>
-                  <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{userData.name || 'User'}</h1>
-                  <p className="text-gray-600 text-sm sm:text-base">{userData.email}</p>
+                  <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{profileUser.name || 'User'}</h1>
+                  <p className="text-gray-600 text-sm sm:text-base">{profileUser.email}</p>
                   <p className="text-xs sm:text-sm text-gray-500">
-                    Member since {userData.created_at ? new Date(userData.created_at).toLocaleDateString() : 'Unknown'}
+                    Member since {profileUser.created_at ? new Date(profileUser.created_at).toLocaleDateString() : 'Unknown'}
                   </p>
                   <button
                     onClick={() => setIsEditing(true)}
@@ -2341,7 +2347,7 @@ const ProfilePage = () => {
                 {!showChangePassword ? (
                   <>
                 <p className="text-gray-600 mb-4">
-                      Last changed: {userData.last_password_change ? new Date(userData.last_password_change).toLocaleDateString() : 'Never'}
+                      Last changed: {profileUser.last_password_change ? new Date(profileUser.last_password_change).toLocaleDateString() : 'Never'}
                 </p>
                     <button 
                       onClick={() => setShowChangePassword(true)}
@@ -2489,36 +2495,36 @@ const ProfilePage = () => {
           )}
 
           {activeTab === 'login-history' && (
-            <div>
-              <h2 className="text-xl font-semibold mb-6">Login History</h2>
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-semibold mb-4 sm:mb-6 text-[#2c2c6c]">Login History</h2>
               
               {/* Login Statistics */}
               {loginStats && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                  <div className="bg-blue-50 p-4 rounded-lg">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-4 sm:mb-6">
+                  <div className="bg-blue-50 p-3 sm:p-4 rounded-lg">
                     <div className="flex items-center">
-                      <FaHistory className="text-blue-500 text-xl mr-3" />
-                      <div>
+                      <FaHistory className="text-blue-500 text-lg sm:text-xl mr-3 shrink-0" />
+                      <div className="min-w-0">
                         <p className="text-sm text-gray-600">Total Logins</p>
-                        <p className="text-2xl font-bold text-blue-600">{loginStats.totalLogins}</p>
+                        <p className="text-xl sm:text-2xl font-bold text-blue-600">{loginStats.totalLogins}</p>
                       </div>
                     </div>
                   </div>
                   
-                  <div className="bg-green-50 p-4 rounded-lg">
+                  <div className="bg-green-50 p-3 sm:p-4 rounded-lg">
                     <div className="flex items-center">
-                      <FaCalendarAlt className="text-green-500 text-xl mr-3" />
-                      <div>
+                      <FaCalendarAlt className="text-green-500 text-lg sm:text-xl mr-3 shrink-0" />
+                      <div className="min-w-0">
                         <p className="text-sm text-gray-600">This Month</p>
-                        <p className="text-2xl font-bold text-green-600">{loginStats.monthlyLogins}</p>
+                        <p className="text-xl sm:text-2xl font-bold text-green-600">{loginStats.monthlyLogins}</p>
                       </div>
                     </div>
                   </div>
                   
-                  <div className="bg-purple-50 p-4 rounded-lg">
+                  <div className="bg-purple-50 p-3 sm:p-4 rounded-lg">
                     <div className="flex items-center">
-                      <FaClock className="text-purple-500 text-xl mr-3" />
-                      <div>
+                      <FaClock className="text-purple-500 text-lg sm:text-xl mr-3 shrink-0" />
+                      <div className="min-w-0">
                         <p className="text-sm text-gray-600">Last Login</p>
                         <p className="text-sm font-semibold text-purple-600">
                           {loginStats.lastLogin 
@@ -2533,9 +2539,9 @@ const ProfilePage = () => {
               )}
 
               {/* Login History List */}
-              <div className="bg-white rounded-lg border border-gray-200">
-                <div className="p-4 border-b border-gray-200">
-                  <h3 className="text-lg font-semibold">Recent Login Activity</h3>
+              <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+                <div className="p-3 sm:p-4 border-b border-gray-200">
+                  <h3 className="text-base sm:text-lg font-semibold text-[#2c2c6c]">Recent Login Activity</h3>
                 </div>
                 
                 {isLoadingLoginHistory ? (
@@ -2544,75 +2550,74 @@ const ProfilePage = () => {
                   </div>
                 ) : loginHistory.length > 0 ? (
                   <div className="divide-y divide-gray-200">
-                    {loginHistory.map((login, index) => (
-                      <div key={login.id || index} className="p-4 hover:bg-gray-50 transition-colors">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-4">
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                              login.success ? 'bg-green-100' : 'bg-red-100'
-                            }`}>
-                              {login.success ? (
-                                <FaCheckCircle className="text-green-500" />
-                              ) : (
-                                <FaTimesCircle className="text-red-500" />
-                              )}
+                    {loginHistory.map((login, index) => {
+                      const deviceLabel = login.user_agent?.includes('Mobile')
+                        ? 'Mobile'
+                        : login.user_agent?.includes('Tablet')
+                          ? 'Tablet'
+                          : login.user_agent
+                            ? 'Desktop'
+                            : null;
+                      const DeviceIcon = deviceLabel === 'Mobile'
+                        ? FaMobile
+                        : deviceLabel === 'Tablet'
+                          ? FaTablet
+                          : FaDesktop;
+
+                      return (
+                      <div key={login.id || index} className="p-3 sm:p-4 hover:bg-gray-50 transition-colors">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shrink-0 ${
+                            login.success ? 'bg-green-100' : 'bg-red-100'
+                          }`}>
+                            {login.success ? (
+                              <FaCheckCircle className="text-green-500 text-sm sm:text-base" />
+                            ) : (
+                              <FaTimesCircle className="text-red-500 text-sm sm:text-base" />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <p className="font-medium text-gray-900 text-sm sm:text-base leading-snug">
+                                {login.success ? 'Successful Login' : 'Failed Login Attempt'}
+                              </p>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-medium shrink-0 ${
+                                login.login_method === 'email'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-gray-100 text-gray-800'
+                              }`}>
+                                {login.login_method?.toUpperCase() || 'EMAIL'}
+                              </span>
                             </div>
-                            
-                            <div>
-                              <div className="flex items-center space-x-2">
-                                <p className="font-medium text-gray-900">
-                                  {login.success ? 'Successful Login' : 'Failed Login Attempt'}
-                                </p>
-                                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                  login.login_method === 'email' 
-                                    ? 'bg-blue-100 text-blue-800'
-                                    : 'bg-gray-100 text-gray-800'
-                                }`}>
-                                  {login.login_method?.toUpperCase() || 'EMAIL'}
+
+                            <div className="mt-2 flex flex-col gap-1.5 text-xs sm:text-sm text-gray-500 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <FaClock className="shrink-0 text-[11px]" />
+                                <span className="break-words">
+                                  {new Date(login.login_time).toLocaleString()}
                                 </span>
                               </div>
-                              
-                              <div className="flex items-center space-x-4 text-sm text-gray-500 mt-1">
-                                <div className="flex items-center">
-                                  <FaClock className="mr-1" />
-                                  {new Date(login.login_time).toLocaleString()}
+
+                              {login.ip_address && (
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <FaGlobe className="shrink-0 text-[11px]" />
+                                  <span className="font-mono break-all">{login.ip_address}</span>
                                 </div>
-                                
-                                {login.ip_address && (
-                                  <div className="flex items-center">
-                                    <FaGlobe className="mr-1" />
-                                    {login.ip_address}
-                                  </div>
-                                )}
-                                
-                                {login.user_agent && (
-                                  <div className="flex items-center">
-                                    {login.user_agent.includes('Mobile') ? (
-                                      <FaMobile className="mr-1" />
-                                    ) : login.user_agent.includes('Tablet') ? (
-                                      <FaTablet className="mr-1" />
-                                    ) : (
-                                      <FaDesktop className="mr-1" />
-                                    )}
-                                    {login.user_agent.includes('Mobile') ? 'Mobile' : 
-                                     login.user_agent.includes('Tablet') ? 'Tablet' : 'Desktop'}
-                                  </div>
-                                )}
-                              </div>
+                              )}
+
+                              {deviceLabel && (
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <DeviceIcon className="shrink-0 text-[11px]" />
+                                  <span>{deviceLabel}</span>
+                                </div>
+                              )}
                             </div>
-                          </div>
-                          
-                          <div className="text-right">
-                            <p className="text-sm text-gray-500">
-                              {new Date(login.login_time).toLocaleDateString()}
-                            </p>
-                            <p className="text-xs text-gray-400">
-                              {new Date(login.login_time).toLocaleTimeString()}
-                            </p>
                           </div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="p-8 text-center text-gray-500">

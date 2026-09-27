@@ -14,6 +14,11 @@ import {
   sendOrderStatusChangeEmail,
   sendPaymentStatusChangeEmail
 } from '../services/emailService.js';
+import {
+  notifyOrderPaymentChange,
+  notifyOrderPlaced,
+  notifyOrderStatusChange,
+} from '../services/notificationService.js';
 import { clearCartByUserId } from './cart.js';
 import { resolveDeliveryFee } from '../services/deliveryFeeService.js';
 import { resolveOrderPricingMultiplier, applyRegionalPrice } from '../services/pricingRegionService.js';
@@ -510,6 +515,13 @@ export async function createOrder(req, res) {
     // Calculate total items count
     const totalItemsCount = orderItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
 
+    if (order.user_id) {
+      notifyOrderPlaced(order.user_id, {
+        id: orderId,
+        order_number: order.order_number,
+      }).catch(() => {});
+    }
+
     res.status(201).json({
       success: true,
       message: 'Order created successfully',
@@ -990,6 +1002,10 @@ export async function updateOrderStatus(req, res) {
         .catch(error => {
           console.error(`❌ Error sending order status change email:`, error);
         });
+
+      if (updatedOrder.user_id) {
+        notifyOrderStatusChange(updatedOrder.user_id, updatedOrder, oldStatus, status).catch(() => {});
+      }
     }
 
     // Send payment status change email if payment status changed
@@ -1013,6 +1029,15 @@ export async function updateOrderStatus(req, res) {
         .catch(error => {
           console.error(`❌ Error sending payment status change email:`, error);
         });
+
+      if (updatedOrder.user_id) {
+        notifyOrderPaymentChange(
+          updatedOrder.user_id,
+          updatedOrder,
+          oldPaymentStatus,
+          paymentStatus
+        ).catch(() => {});
+      }
     }
 
     res.json({

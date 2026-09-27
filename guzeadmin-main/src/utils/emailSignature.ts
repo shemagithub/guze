@@ -5,7 +5,7 @@ export function getDefaultSignature(companyName = 'Guze Kustomz') {
   return `<div data-email-signature="true" style="margin-top:24px;padding-top:16px;border-top:1px solid #e5e7eb;color:#374151;font-family:Arial,sans-serif;font-size:14px;line-height:1.6;">
   <p style="margin:0 0 4px;">Best regards,</p>
   <p style="margin:0;font-weight:600;">${companyName} Support</p>
-  <p style="margin:4px 0 0;color:#6b7280;">support@guzekustomz.com</p>
+  <p style="margin:4px 0 0;color:#6b7280;">info@guzekustomz.com</p>
 </div>`;
 }
 

@@ -1,5 +1,6 @@
-﻿
 
+
+import { mediaUrl } from '../config/api';
 import React, { useState, useEffect } from 'react';
 import { HiOutlineX, HiOutlineMail } from 'react-icons/hi';
 import { FaPrint, FaEye } from 'react-icons/fa';
@@ -309,7 +310,7 @@ const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ orderId, isOpen, 
                                   <div className="flex items-center gap-3">
                                     {item.product_image && (
                                       <img
-                                        src={`https://backend.guzekustomz.com/productImage/${item.product_image}`}
+                                        src={mediaUrl(`productImage/${item.product_image}`) || ''}
                                         alt={item.product_name}
                                         className="w-12 h-12 object-cover rounded"
                                         onError={(e) => {

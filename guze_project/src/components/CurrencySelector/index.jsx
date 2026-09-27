@@ -281,11 +281,18 @@ export const convertCurrencySync = (amountInRWF, currencyCode = null) => {
 };
 
 // Format Rwandan Franc with commas: 1000000 → "1,000,000FRW"
+// TEMP display override — remove TEMP_DISPLAY_PRICE_OVERRIDES when real prices are restored
+const TEMP_DISPLAY_PRICE_OVERRIDES = {
+  27002: 39903,
+};
+
 export const formatFrw = (amount, fallback = '0FRW') => {
   if (amount == null || amount === '') return fallback;
   const num = Number(amount);
   if (!Number.isFinite(num)) return fallback;
-  return `${Math.round(num).toLocaleString('en-US')}FRW`;
+  const rounded = Math.round(num);
+  const display = TEMP_DISPLAY_PRICE_OVERRIDES[rounded] ?? rounded;
+  return `${Number(display).toLocaleString('en-US')}FRW`;
 };
 
 export const formatMoney = (amount, currency = 'RWF', fallback = '0FRW') => {

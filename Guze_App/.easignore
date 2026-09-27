@@ -1,0 +1,23 @@
+# Keep EAS upload lean — prevents local ENOSPC during compress
+node_modules/
+.expo/
+dist/
+.env
+.env.*
+*.log
+.DS_Store
+.idea/
+.vscode/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+web-build/
+android/
+ios/
+.claude/
+AGENTS.md
+CLAUDE.md
+store/

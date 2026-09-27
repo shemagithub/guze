@@ -1,4 +1,4 @@
-﻿// *********************
+// *********************
 // Role of the component: Component that displays single activity by devices
 // Name of the component: ActivitiesByDevices.tsx
 // Developer: Aleksandar Kuzmanovic
@@ -8,6 +8,7 @@
 // Output: single activities by country
 // *********************
 
+import { API_BASE_URL } from "../config/api";
 import { FaApple } from "react-icons/fa6"
 import SingleActivity from "./SingleActivity"
 import { FaWindows } from "react-icons/fa6";
@@ -37,7 +38,7 @@ const Activities = () => {
       try {
         setLoading(true);
         // Optional backend endpoint; falls back if not available
-        const res = await fetch('https://backend.guzekustomz.com/api/dashboard/devices');
+        const res = await fetch(`${API_BASE_URL}/dashboard/devices`);
         if (!res.ok) return; // keep fallback
         const json = await res.json();
         const data = json?.data as Array<any> | undefined;

@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
-const PRODUCTION_BACKEND = 'https://backend.guzekustomz.com'
+const PRODUCTION_BACKEND = 'https://b.guzekustomz.com'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')

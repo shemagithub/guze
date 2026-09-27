@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { GalleryItem } from "../utils/galleryApi";
 import ImageWithFallback from "./ImageWithFallback";
 import { getGalleryImageUrl } from "../utils/imageUtils";
@@ -65,7 +65,7 @@ const GalleryTable: React.FC<GalleryTableProps> = ({ items, onDelete, loading })
                 <div className="guze-table-avatar !rounded-lg">
                   {item.frontimage ? (
                     <ImageWithFallback
-                      src={getGalleryImageUrl(item.frontimage) || ""}
+                      src={getGalleryImageUrl(item.frontimage, item.updated_at || item.id) || ""}
                       alt={item.title}
                       className="h-full w-full object-cover"
                       fallbackText=""

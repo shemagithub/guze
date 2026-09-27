@@ -241,7 +241,7 @@ const Services = () => {
               <div>
                 <strong>Backend Server Offline</strong>
                 <p className="text-sm mt-1">
-                  The service management system is currently unavailable. Please make sure the backend server is running on https://backend.guzekustomz.com
+                  The service management system is currently unavailable. Please make sure the backend server is running on https://b.guzekustomz.com
                 </p>
                 </div>
                 </div>

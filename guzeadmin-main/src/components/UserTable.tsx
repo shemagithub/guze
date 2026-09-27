@@ -1,4 +1,5 @@
 import { nanoid } from "nanoid";
+import { API_BASE_URL, mediaUrl } from "../config/api";
 import { useEffect, useState } from "react";
 import { listUsersWithLastLogin, deleteUser } from "../api/adminUsers";
 import {
@@ -77,7 +78,7 @@ const UserTable = () => {
   const profileUrl = (img?: string | null) => {
     if (!img) return undefined;
     if (img.startsWith("http") || img.startsWith("data:")) return img;
-    return `https://backend.guzekustomz.com/api/profileImage/${img}`;
+    return mediaUrl(`profileImage/${img}`);
   };
 
   const {

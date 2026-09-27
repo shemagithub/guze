@@ -1,3 +1,4 @@
+import { mediaUrl } from "../config/api";
 import { AiOutlineSave } from "react-icons/ai";
 import { HiOutlineSave } from "react-icons/hi";
 import {
@@ -50,7 +51,7 @@ const EditUser = () => {
           const url =
             String(img).startsWith("http") || String(img).startsWith("data:")
               ? String(img)
-              : `https://backend.guzekustomz.com/api/profileImage/${img}`;
+              : mediaUrl(`profileImage/${img}`);
           setExistingImageUrl(url);
         } else {
           setExistingImageUrl(null);

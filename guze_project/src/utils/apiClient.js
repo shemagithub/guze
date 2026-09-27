@@ -9,7 +9,7 @@ export async function parseApiResponse(response) {
     if (preview.startsWith('<!DOCTYPE') || preview.startsWith('<html')) {
       throw new Error(
         response.status === 404
-          ? 'API not found. Ensure the backend is running at https://backend.guzekustomz.com.'
+          ? `API not found. Ensure the backend is running at ${import.meta.env.VITE_BACKEND_ORIGIN || 'https://b.guzekustomz.com'}.`
           : `Server returned HTML instead of JSON (HTTP ${response.status}).`
       );
     }

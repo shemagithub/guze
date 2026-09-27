@@ -1,0 +1,15 @@
+================================================================================
+  GUZE — Website + Admin cPanel zips (2026-09-20)
+================================================================================
+
+FILES
+  deploy/guze-website-cpanel.zip   → https://guzekustomz.com  (public_html)
+  deploy/guze-admin-cpanel.zip     → admin subdomain docroot
+
+ORDER
+  1. Backend already live at https://b.guzekustomz.com (restart after API changes)
+  2. Upload website zip → extract into public_html
+  3. Upload admin zip → extract into admin docroot
+  4. Hard-refresh both sites
+
+Each zip includes a CPANEL_*_DEPLOY.txt with detailed steps.

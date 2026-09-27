@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import React, { useState, useEffect, useRef } from 'react';
 import { FaPrint } from 'react-icons/fa';
 import guzeLogo from '../assets/img/img-guze-menu-logo.png';
@@ -83,7 +84,7 @@ const AdminInvoice: React.FC<AdminInvoiceProps> = ({ orderData, paymentStatus = 
         return;
       }
 
-      const response = await fetch(`https://backend.guzekustomz.com/api/orders/${orderId}`, {
+      const response = await fetch(`${API_BASE_URL}/orders/${orderId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'

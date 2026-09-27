@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../config/api";
 import { HiOutlinePhone, HiOutlineUser, HiOutlineTrash, HiOutlineEye, HiOutlinePlus } from "react-icons/hi2";
 import { useState, useEffect } from "react";
 import { TablePaginationFooter } from "../components";
@@ -35,8 +36,6 @@ const Contacts = () => {
     totalItems,
     paginatedItems,
   } = useClientPagination(contacts);
-
-  const API_BASE_URL = 'https://backend.guzekustomz.com/api';
 
   useEffect(() => {
     fetchContacts();

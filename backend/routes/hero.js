@@ -1,3 +1,4 @@
+import { compressUploadedImages } from '../middleware/compressUploadedImages.js';
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
@@ -32,8 +33,8 @@ router.get('/', listHeroes);
 router.get('/:id', getHeroById);
 // Accept explicit image1..image5 as fields, but keep array name for backward compat
 const imagesFields = [1,2,3,4,5].map(n => ({ name: `image${n}`, maxCount: 1 })).concat([{ name: 'heroImages', maxCount: 10 }]);
-router.post('/', authenticateToken, upload.fields(imagesFields), createHero);
-router.put('/:id', authenticateToken, upload.fields(imagesFields), updateHero);
+router.post('/', authenticateToken, upload.fields(imagesFields), compressUploadedImages, createHero);
+router.put('/:id', authenticateToken, upload.fields(imagesFields), compressUploadedImages, updateHero);
 router.delete('/:id', authenticateToken, deleteHero);
 
 export default router;

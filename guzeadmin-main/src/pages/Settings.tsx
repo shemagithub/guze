@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../config/api";
 import { GuzeAddButton, Sidebar } from "../components";
 import { useState, useEffect, useRef } from "react";
 import { useConfirmDialog } from "../hooks/useConfirmDialog";
@@ -305,7 +306,7 @@ const Settings = () => {
       setContactInfoLoading(true);
       setSaveMessage('?? Loading contact information...');
       
-      const response = await fetch('https://backend.guzekustomz.com/api/contactinfo', {
+      const response = await fetch(`${API_BASE_URL}/contactinfo`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -657,9 +658,13 @@ const Settings = () => {
           setCompanyValues(data.values);
         }
       }
-    } catch (error) {
-      console.error('Error loading company data:', error);
-      setSaveMessage('Error loading company data. Please refresh the page.');
+    } catch (error: any) {
+      if (error?.status === 401) {
+        setSaveMessage('Session expired. Please log in again.');
+      } else {
+        console.error('Error loading company data:', error);
+        setSaveMessage('Error loading company data. Please refresh the page.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -719,7 +724,7 @@ const Settings = () => {
 
       console.log('Sending contact data:', contactData);
 
-      const response = await fetch('https://backend.guzekustomz.com/api/contactinfo/bulk/update', {
+      const response = await fetch(`${API_BASE_URL}/contactinfo/bulk/update`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -1066,15 +1071,16 @@ const Settings = () => {
                                           form.append('logo', file);
                                           setSaveMessage('Uploading logo...');
                                           const token = localStorage.getItem('token');
-                                          const res = await fetch('https://backend.guzekustomz.com/api/company-settings/logo/upload', {
+                                          const res = await fetch(`${API_BASE_URL}/company-settings/logo/upload`, {
                                             method: 'POST',
                                             headers: token ? { 'Authorization': `Bearer ${token}` } : undefined,
                                             body: form
                                           });
                                           const data = await res.json();
                                           if (data?.success && data?.url) {
-                                            setCompanyInfo(prev => ({ ...prev, company_logo_url: data.url }));
-                                            setLocal({ logoUrl: data.url });
+                                            const freshUrl = `${data.url}${data.url.includes('?') ? '&' : '?'}v=${Date.now()}`;
+                                            setCompanyInfo(prev => ({ ...prev, company_logo_url: freshUrl }));
+                                            setLocal({ logoUrl: freshUrl });
                                             setSaveMessage('Logo uploaded successfully!');
                                           } else {
                                             setSaveMessage('Failed to upload logo.');
@@ -1262,14 +1268,15 @@ const Settings = () => {
                                                 form.append('image', file);
                                                 const memberId = member.id ? String(member.id) : 'new';
                                                 const token = localStorage.getItem('token');
-                                                const res = await fetch(`https://backend.guzekustomz.com/api/company-settings/team/${memberId}/image`, {
+                                                const res = await fetch(`${API_BASE_URL}/company-settings/team/${memberId}/image`, {
                                                   method: 'POST',
                                                   headers: token ? { 'Authorization': `Bearer ${token}` } : undefined,
                                                   body: form
                                                 });
                                                 const data = await res.json();
                                                 if (data?.success && data?.url) {
-                                                  setTeamMembers(prev => prev.map((m, i) => i === idx ? { ...m, profile_image_url: data.url } : m));
+                                                  const freshUrl = `${data.url}${data.url.includes('?') ? '&' : '?'}v=${Date.now()}`;
+                                                  setTeamMembers(prev => prev.map((m, i) => i === idx ? { ...m, profile_image_url: freshUrl } : m));
                                                   setSaveMessage('Profile image uploaded. Don\'t forget to Save member.');
                                                 } else {
                                                   setSaveMessage('Failed to upload profile image.');

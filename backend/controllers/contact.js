@@ -2,7 +2,7 @@ import { pool } from '../index.js';
 import nodemailer from 'nodemailer';
 import {
   ADMIN_EMAIL,
-  getMailFromHeader,
+  buildDeliverableMailOptions,
   getSmtpConfig,
 } from '../services/mailConfig.js';
 import * as mailConfig from '../services/mailConfig.js';
@@ -11,17 +11,15 @@ function adminNotifyTo() {
   if (typeof mailConfig.getAdminNotificationEmails === 'function') {
     return mailConfig.getAdminNotificationEmails();
   }
-  const company = 'guzekustomz@gmail.com';
-  const admin = ADMIN_EMAIL || 'support@guzekustomz.com';
-  return [...new Set([admin, company].map((e) => String(e).trim().toLowerCase()).filter(Boolean))].join(', ');
+  return ADMIN_EMAIL || 'guzekustomz@gmail.com';
 }
 
 async function sendContactEmail(to, subject, html) {
   try {
     const transporter = nodemailer.createTransport(getSmtpConfig());
-    const from = getMailFromHeader();
-
-    await transporter.sendMail({ from, to, subject, html });
+    await transporter.sendMail(
+      buildDeliverableMailOptions({ to, subject, html })
+    );
   } catch (err) {
     console.error('Error sending contact email:', err.message);
   }
@@ -182,7 +180,7 @@ export async function createContact(req, res) {
       console.error(`❌ Failed to send contact confirmation email to ${email}:`, err.message);
     });
 
-    // Also notify company inboxes (support + guzekustomz@gmail.com)
+    // Notify company inbox (guzekustomz@gmail.com)
     const adminSubject = `New Contact Message — ${fullName || email}`;
     const adminHtml = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">

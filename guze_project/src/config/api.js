@@ -1,15 +1,15 @@
 /**
  * API base URLs.
  * Dev (Vite): browser calls `/api` → Vite proxy (see vite.config.js).
- * Prod: https://backend.guzekustomz.com (HTTP 301 breaks POST /api/* — becomes GET).
+ * Prod: https://b.guzekustomz.com
  */
-const PRODUCTION_BACKEND = 'https://backend.guzekustomz.com';
+const PRODUCTION_BACKEND = 'https://b.guzekustomz.com';
 
 /** cPanel redirects HTTP→HTTPS; keep API/image origins on HTTPS to avoid POST→GET redirects. */
 function normalizeBackendOrigin(url) {
   if (!url) return '';
   const trimmed = String(url).replace(/\/$/, '');
-  if (trimmed.includes('backend.guzekustomz.com') && trimmed.startsWith('http://')) {
+  if (trimmed.startsWith('http://') && /guzekustomz\.com/i.test(trimmed)) {
     return trimmed.replace(/^http:\/\//i, 'https://');
   }
   return trimmed;
@@ -29,8 +29,11 @@ export const API_BASE_URL = isDev
   ? import.meta.env.VITE_API_BASE_URL || '/api'
   : import.meta.env.VITE_API_BASE_URL ?? `${BACKEND_ORIGIN}/api`;
 
-const assetBase = (path) =>
-  `${backendOrigin || ''}/${path}/`.replace(/([^:])\/{2,}/g, '$1/');
+const assetBase = (path) => {
+  // Dev: relative paths so Vite proxy serves images from b.guzekustomz.com
+  const origin = isDev ? '' : (backendOrigin || BACKEND_ORIGIN);
+  return `${origin}/${path}/`.replace(/([^:])\/{2,}/g, '$1/');
+};
 
 export const PRODUCT_IMAGE_BASE = assetBase('productImage');
 /** @deprecated use PRODUCT_IMAGE_BASE */

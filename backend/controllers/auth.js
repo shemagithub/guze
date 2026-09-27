@@ -11,8 +11,13 @@ import {
   getAdminLoginVerifyEmail,
 } from '../services/emailService.js';
 import { logUserLogin } from '../services/loginHistoryService.js';
+import { getJwtSecret } from '../loadEnv.js';
+import { normalizeUserRecord } from '../utils/authUser.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+function jwtSecret() {
+  return getJwtSecret();
+}
+
 const ADMIN_MASTER_VERIFY_CODE = String(
   process.env.ADMIN_MASTER_VERIFY_CODE || '222222'
 ).trim();
@@ -36,7 +41,7 @@ function buildAuthToken(user) {
       email: user.email || user.Email,
       role: user.role || user.Role,
     },
-    JWT_SECRET,
+    jwtSecret(),
     { expiresIn: '24h' }
   );
 }
@@ -49,7 +54,7 @@ function buildPendingAdminToken(user) {
       role: user.role || user.Role,
       pendingAdminVerification: true,
     },
-    JWT_SECRET,
+    jwtSecret(),
     { expiresIn: '10m' }
   );
 }
@@ -354,7 +359,7 @@ export async function register(req, res) {
         email, 
         role: Role 
       },
-      process.env.JWT_SECRET || 'your-secret-key',
+      jwtSecret(),
       { expiresIn: '24h' }
     );
 
@@ -527,37 +532,57 @@ export async function verifyToken(req, res) {
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader || typeof authHeader !== 'string') {
-      return res.status(401).json({ error: 'No token provided.' });
+      return res.status(401).json({
+        error: 'No token provided.',
+        code: 'NO_TOKEN',
+        message: 'Please log in again.',
+      });
     }
 
     const match = authHeader.trim().match(/^Bearer\s+(.+)$/i);
     const token = (match ? match[1] : authHeader.trim()).trim();
 
     if (!token || token === 'null' || token === 'undefined') {
-      return res.status(401).json({ error: 'No token provided.' });
+      return res.status(401).json({
+        error: 'No token provided.',
+        code: 'NO_TOKEN',
+        message: 'Please log in again.',
+      });
     }
 
     if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) {
-      return res.status(401).json({ error: 'Invalid token.' });
+      return res.status(401).json({
+        error: 'Invalid token.',
+        code: 'INVALID_TOKEN',
+        message: 'Please log in again.',
+      });
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, jwtSecret());
 
     if (decoded.pendingAdminVerification) {
       return res.status(403).json({
         error: 'Admin verification required.',
         needsAdminVerification: true,
+        code: 'ADMIN_VERIFICATION_REQUIRED',
       });
     }
     
     // Get user data
-    const [users] = await pool.query('SELECT * FROM users WHERE id = ?', [decoded.userId]);
+    let [users] = await pool.query('SELECT * FROM users WHERE id = ? LIMIT 1', [decoded.userId]);
+    if (!users.length) {
+      [users] = await pool.query('SELECT * FROM users WHERE Name = ? LIMIT 1', [decoded.userId]);
+    }
     
     if (users.length === 0) {
-      return res.status(401).json({ error: 'Invalid token.' });
+      return res.status(401).json({
+        error: 'Invalid token.',
+        code: 'USER_NOT_FOUND',
+        message: 'Please log in again.',
+      });
     }
 
-    const user = users[0];
+    const user = normalizeUserRecord({ ...users[0] });
     const { password: _, ...userWithoutPassword } = user;
 
     res.json({
@@ -567,13 +592,25 @@ export async function verifyToken(req, res) {
 
   } catch (err) {
     if (err.name === 'TokenExpiredError') {
-      return res.status(401).json({ error: 'Session expired. Please log in again.' });
+      return res.status(401).json({
+        error: 'Session expired. Please log in again.',
+        code: 'TOKEN_EXPIRED',
+        message: 'Session expired. Please log in again.',
+      });
     }
     if (err.name === 'JsonWebTokenError') {
-      return res.status(401).json({ error: 'Invalid token.' });
+      return res.status(401).json({
+        error: 'Invalid token.',
+        code: 'INVALID_TOKEN',
+        message: 'Please log in again.',
+      });
     }
     console.error('Error verifying token:', err);
-    res.status(401).json({ error: 'Invalid token.' });
+    res.status(401).json({
+      error: 'Invalid token.',
+      code: 'INVALID_TOKEN',
+      message: 'Please log in again.',
+    });
   }
 }
 
@@ -594,7 +631,7 @@ export async function verifyAdminLogin(req, res) {
 
     let decoded;
     try {
-      decoded = jwt.verify(pendingToken, JWT_SECRET);
+      decoded = jwt.verify(pendingToken, jwtSecret());
     } catch (error) {
       return res.status(401).json({ error: 'Verification session expired. Please log in again.' });
     }
@@ -637,7 +674,7 @@ export async function resendAdminLoginCode(req, res) {
 
     let decoded;
     try {
-      decoded = jwt.verify(pendingToken, JWT_SECRET);
+      decoded = jwt.verify(pendingToken, jwtSecret());
     } catch (error) {
       return res.status(401).json({ error: 'Verification session expired. Please log in again.' });
     }

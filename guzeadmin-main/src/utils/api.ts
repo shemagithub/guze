@@ -140,10 +140,10 @@ class ProductAPI {
   }
 
   // Update product with image uploads
-  async updateProduct(id: number, productData: UpdateProductData): Promise<{ message: string; affectedRows: number }> {
+  async updateProduct(id: number, productData: UpdateProductData): Promise<{ message: string; affectedRows: number; product?: Product }> {
     const formData = this.createFormData(productData);
     
-    return this.request<{ message: string; affectedRows: number }>(`/products/${id}`, {
+    return this.request<{ message: string; affectedRows: number; product?: Product }>(`/products/${id}`, {
       method: 'PUT',
       body: formData,
     });

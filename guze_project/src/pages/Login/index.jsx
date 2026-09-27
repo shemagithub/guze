@@ -395,13 +395,13 @@ const LoginPage = () => {
         </Link>
       </div>
 
-      {/* Logo - Increased size */}
-      <div className="mb-8">
-        <img src={Logo} alt="Guze Logo" className="w-full h-full" />
+      {/* Logo — constrained on small screens */}
+      <div className="mb-6 sm:mb-8 w-28 sm:w-36 md:w-44">
+        <img src={Logo} alt="Guze Logo" className="w-full h-auto" />
       </div>
 
-      {/* Welcome Text - Increased size */}
-      <h1 className="text-4xl font-bold text-gray-900 mb-12">
+      {/* Welcome Text — smaller on mobile so it matches the form scale */}
+      <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 mb-8 sm:mb-10 md:mb-12 text-center md:text-left">
         Welcome to Guze
       </h1>
 
@@ -429,13 +429,13 @@ const LoginPage = () => {
       <div className="w-full max-w-2xl">
         {currentView !== 'reset' && (
           /* Tab Navigation - Larger text */
-          <div className="flex gap-12 mb-12">
+          <div className="flex justify-center md:justify-start gap-8 sm:gap-12 mb-10 sm:mb-12">
             <button 
               onClick={() => {
                 setCurrentView('login');
                 clearMessages();
               }}
-              className={`text-xl pb-2 transition-all ${
+              className={`text-lg sm:text-xl pb-2 transition-all ${
                 currentView === 'login' 
                   ? 'font-semibold border-b-2 border-black text-black' 
                   : 'text-gray-500 hover:text-gray-700'
@@ -448,7 +448,7 @@ const LoginPage = () => {
                 setCurrentView('register');
                 clearMessages();
               }}
-              className={`text-xl pb-2 transition-all ${
+              className={`text-lg sm:text-xl pb-2 transition-all ${
                 currentView === 'register' 
                   ? 'font-semibold border-b-2 border-black text-black' 
                   : 'text-gray-500 hover:text-gray-700'

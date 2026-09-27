@@ -1,3 +1,4 @@
+import { CUSTOM_ORDER_IMAGE_BASE } from "../config/api";
 import { HiOutlineClipboardDocument, HiOutlineTrash, HiOutlineEye, HiOutlinePencil, HiArrowPath } from "react-icons/hi2";
 import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX } from "react-icons/hi";
 import { GuzeFilterPanel, GuzeSearchField, PanelSelect, TablePaginationFooter, ConfirmDialog } from "../components";
@@ -868,7 +869,7 @@ const CustomOrders = () => {
                       className="block max-w-xs"
                     >
                       <img
-                        src={`https://backend.guzekustomz.com/customOrderImage/${selectedOrder.shoe_image_filename}`}
+                        src={`${CUSTOM_ORDER_IMAGE_BASE}${selectedOrder.shoe_image_filename}`}
                         alt="Customer shoes"
                         className="w-full h-40 object-cover rounded-lg border border-primary/30 dark:border-secondary/30 hover:opacity-90"
                       />
@@ -907,7 +908,7 @@ const CustomOrders = () => {
                             onClick={() => handleImageClick(images, index)}
                           >
                             <img
-                              src={`https://backend.guzekustomz.com/customOrderImage/${img.filename}`}
+                              src={`${CUSTOM_ORDER_IMAGE_BASE}${img.filename}`}
                               alt={img.original_filename}
                               className="w-full h-24 sm:h-32 object-cover rounded-lg border border-primary/30 dark:border-secondary/30 
                                 hover:border-blue-500 dark:hover:border-blue-400 transition-all duration-200
@@ -1204,7 +1205,7 @@ const CustomOrders = () => {
           <div className="relative w-full h-full flex items-center justify-center p-4 sm:p-8">
             <div className="max-w-7xl max-h-full flex flex-col items-center">
               <img
-                src={`https://backend.guzekustomz.com/customOrderImage/${selectedImages[selectedImageIndex]?.filename}`}
+                src={`${CUSTOM_ORDER_IMAGE_BASE}${selectedImages[selectedImageIndex]?.filename}`}
                 alt={selectedImages[selectedImageIndex]?.original_filename || 'Image'}
                 className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl"
                 onError={(e) => {
@@ -1242,7 +1243,7 @@ const CustomOrders = () => {
                     }`}
                 >
                   <img
-                    src={`https://backend.guzekustomz.com/customOrderImage/${img.filename}`}
+                    src={`${CUSTOM_ORDER_IMAGE_BASE}${img.filename}`}
                     alt={`Thumbnail ${index + 1}`}
                     className="w-full h-full object-cover"
                   />

@@ -1,4 +1,4 @@
-﻿// *********************
+// *********************
 // Role of the component: Component that displays single activities by time
 // Name of the component: ActivitiesByTime.tsx
 // Developer: Aleksandar Kuzmanovic
@@ -8,6 +8,7 @@
 // Output: single activities by time
 // *********************
 
+import { API_BASE_URL } from "../config/api";
 import SingleActivity from "./SingleActivity";
 import { FaClock } from "react-icons/fa6";
 import { FaCalendarDay } from "react-icons/fa6";
@@ -28,7 +29,7 @@ const ActivityByTime = () => {
   useEffect(() => {
     const fetchDaily = async () => {
       try {
-        const res = await fetch('https://backend.guzekustomz.com/api/orders/stats/daily');
+        const res = await fetch(`${API_BASE_URL}/orders/stats/daily`);
         if (!res.ok) return;
         const json = await res.json();
         const points = Array.isArray(json?.data) ? json.data : [];

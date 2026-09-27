@@ -1,6 +1,11 @@
 import { pool } from '../index.js';
 import bookingReminderService from '../services/bookingReminderService.js';
 import { sendAdminBookingNotificationEmail, sendBookingStatusChangeEmail } from '../services/emailService.js';
+import {
+  notifyBookingStatus,
+  notifyUser,
+  resolveUserIdByEmail,
+} from '../services/notificationService.js';
 
 export async function createBooking(req, res) {
   try {
@@ -122,6 +127,20 @@ export async function createBooking(req, res) {
       .catch(error => {
         console.error(`❌ Error sending admin notification email for booking ID: ${newBooking[0].id}:`, error);
       });
+
+    (async () => {
+      const uid = await resolveUserIdByEmail(newBooking[0]?.email);
+      if (!uid) return;
+      await notifyUser({
+        userId: uid,
+        type: 'booking_placed',
+        title: 'Booking confirmed',
+        body: `Your ${newBooking[0].service || 'booking'} on ${newBooking[0].booking_date} at ${newBooking[0].booking_time} was received.`,
+        entityType: 'booking',
+        entityId: newBooking[0].id,
+        data: { screen: 'Book', bookingId: newBooking[0].id },
+      });
+    })().catch(() => {});
 
     res.status(201).json({
       message: 'Booking created successfully',
@@ -318,6 +337,12 @@ export async function updateBooking(req, res) {
         .catch(error => {
           console.error(`❌ Error sending status change email for booking ID: ${id}:`, error);
         });
+
+      (async () => {
+        const b = updatedBooking[0];
+        const uid = b.user_id || (await resolveUserIdByEmail(b.email));
+        if (uid) await notifyBookingStatus(uid, b, oldStatus, newStatus);
+      })().catch(() => {});
     }
 
     res.json({

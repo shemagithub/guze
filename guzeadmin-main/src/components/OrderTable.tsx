@@ -8,6 +8,7 @@
 // Output: OrderTable component that displays the orders in a table with real data
 // *********************
 
+import { API_BASE_URL, mediaUrl } from "../config/api";
 import { HiOutlineEye, HiOutlineTrash, HiOutlineX } from "react-icons/hi";
 import { useEffect, useState } from "react";
 import { getAllOrders, AdminOrder, updateOrderStatus, updatePaymentStatus, deleteOrder } from "../api/adminOrders";
@@ -206,7 +207,7 @@ const OrderTable = ({ searchTerm = "", statusFilter = "", paymentStatusFilter = 
                   subtitle={order.customer_email}
                   imageUrl={
                     order.profile_image
-                      ? `https://backend.guzekustomz.com/profileImage/${order.profile_image}`
+                      ? mediaUrl(`profileImage/${order.profile_image}`)
                       : undefined
                   }
                 />

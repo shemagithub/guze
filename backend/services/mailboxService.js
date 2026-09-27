@@ -1,34 +1,56 @@
+import { createRequire } from 'module';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import {
   assertMailCredentials,
+  buildDeliverableMailOptions,
   getImapConfig,
   getMailFromHeader,
   getSmtpConfig,
   MAIL_FROM,
 } from './mailConfig.js';
 
-let smtpTransporter = null;
-let imapDepsPromise = null;
+// imapflow / mailparser are CommonJS. createRequire avoids ESM interop
+// bugs on cPanel ("ImapFlow is not a constructor").
+const require = createRequire(import.meta.url);
 
-async function loadImapDeps() {
-  if (!imapDepsPromise) {
-    imapDepsPromise = (async () => {
-      try {
-        const [{ ImapFlow }, { simpleParser }] = await Promise.all([
-          import('imapflow'),
-          import('mailparser'),
-        ]);
-        return { ImapFlow, simpleParser };
-      } catch (error) {
-        imapDepsPromise = null;
-        const hint =
-          'Run on the server: npm install imapflow mailparser (or npm install in the backend folder)';
-        throw new Error(`${hint}. Original error: ${error.message}`);
-      }
-    })();
+let smtpTransporter = null;
+let imapDeps = null;
+
+function loadImapDeps() {
+  if (imapDeps) return imapDeps;
+  try {
+    const imapflow = require('imapflow');
+    const mailparser = require('mailparser');
+    const ImapFlow =
+      imapflow?.ImapFlow ||
+      imapflow?.default?.ImapFlow ||
+      (typeof imapflow === 'function' ? imapflow : null) ||
+      (typeof imapflow?.default === 'function' ? imapflow.default : null);
+    const simpleParser =
+      mailparser?.simpleParser ||
+      mailparser?.default?.simpleParser ||
+      null;
+
+    if (typeof ImapFlow !== 'function') {
+      throw new Error(
+        'imapflow loaded but ImapFlow is not a constructor — reinstall: npm install imapflow@^1.4.3'
+      );
+    }
+    if (typeof simpleParser !== 'function') {
+      throw new Error(
+        'mailparser loaded but simpleParser is missing — reinstall: npm install mailparser'
+      );
+    }
+
+    imapDeps = { ImapFlow, simpleParser };
+    return imapDeps;
+  } catch (error) {
+    imapDeps = null;
+    throw new Error(
+      `Mailbox packages missing or broken. On the server run: npm install imapflow mailparser. (${error.message})`
+    );
   }
-  return imapDepsPromise;
 }
 
 function getTransporter() {
@@ -41,18 +63,48 @@ function getTransporter() {
 
 async function withImapClient(fn) {
   assertMailCredentials();
-  const { ImapFlow } = await loadImapDeps();
-  const client = new ImapFlow(getImapConfig());
-  try {
-    await client.connect();
-    return await fn(client);
-  } finally {
+  const { ImapFlow } = loadImapDeps();
+
+  const primaryHost = process.env.IMAP_HOST || process.env.EMAIL_HOST || 'guzekustomz.com';
+  // On cPanel, IMAP via localhost is often more reliable than the public hostname.
+  const hostsToTry = [...new Set([primaryHost, 'localhost', '127.0.0.1'].filter(Boolean))];
+
+  let lastError = null;
+  for (const host of hostsToTry) {
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+    const client = new ImapFlow(
+      getImapConfig({
+        host,
+        rejectUnauthorized: isLocal ? false : undefined,
+      })
+    );
+
     try {
-      await client.logout();
-    } catch {
-      // ignore logout errors
+      await client.connect();
+      try {
+        return await fn(client);
+      } finally {
+        try {
+          await client.logout();
+        } catch {
+          // ignore logout errors
+        }
+      }
+    } catch (error) {
+      lastError = error;
+      try {
+        client.close().catch(() => {});
+      } catch {
+        // ignore
+      }
+      console.warn(`[mailbox] IMAP connect failed via ${host}:`, error.message);
     }
   }
+
+  const detail = lastError?.message || 'unknown error';
+  throw new Error(
+    `Could not connect to IMAP (${detail}). On cPanel set IMAP_HOST=localhost in .env (same server as mail) and confirm EMAIL_USER / EMAIL_PASSWORD are the email account password, then Restart the Node app.`
+  );
 }
 
 function formatAddressList(list = []) {
@@ -93,9 +145,13 @@ export async function testMailboxConnection() {
     await client.status('INBOX', { messages: true, unseen: true });
   });
   const transporter = getTransporter();
-  await transporter.verify();
+  try {
+    await transporter.verify();
+  } catch (error) {
+    console.warn('[mailbox] SMTP verify failed (IMAP OK):', error.message);
+  }
   return {
-    imap: getImapConfig().host,
+    imap: process.env.IMAP_HOST || getImapConfig().host,
     smtp: getSmtpConfig().host,
     user: getSmtpConfig().auth.user,
   };
@@ -182,7 +238,7 @@ export async function getMessageByUid({ folder = 'INBOX', uid } = {}) {
     const msg = await client.fetchOne(String(numericUid), { source: true, flags: true, envelope: true }, { uid: true });
     if (!msg) throw new Error('Message not found');
 
-    const { simpleParser } = await loadImapDeps();
+    const { simpleParser } = loadImapDeps();
     const parsed = await simpleParser(msg.source);
     const summary = summarizeMessage(msg);
 
@@ -542,12 +598,12 @@ async function appendMessageToSent(mailOptions) {
 async function deliverOutboundMail(mailOptions) {
   const content = buildMailContent({ text: mailOptions.text, html: mailOptions.html });
   const normalizedAttachments = normalizeAttachments(mailOptions.attachments);
-  const outbound = {
+  const outbound = buildDeliverableMailOptions({
     ...mailOptions,
     text: content.text,
     html: content.html,
     attachments: normalizedAttachments,
-  };
+  });
 
   const transporter = getTransporter();
   const info = await transporter.sendMail(outbound);

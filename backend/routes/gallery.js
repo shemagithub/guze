@@ -1,3 +1,4 @@
+import { compressUploadedImages } from '../middleware/compressUploadedImages.js';
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
@@ -72,7 +73,7 @@ const uploadFields = (req, res, next) => {
       }
       return res.status(400).json({ error: 'File upload error' });
     }
-    next();
+    compressUploadedImages(req, res, () => next());
   });
 };
 

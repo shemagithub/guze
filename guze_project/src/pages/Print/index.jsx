@@ -147,24 +147,25 @@ const Print = () => {
   const currencyName = currencies.find((c) => c.code === selectedCurrency)?.name;
 
   return (
-    <div className="bg-secondary min-h-screen pt-20 sm:pt-24 pb-10 px-4 sm:px-6">
-      <div className="max-w-6xl mx-auto">
+    <div className="bg-[#FEF7DD] min-h-screen pt-16 sm:pt-20 md:pt-24 pb-24 sm:pb-12 px-4 md:px-6">
+      <div className="mx-auto w-full max-w-[1440px]">
         <button
           type="button"
           onClick={() => navigate('/artgallery')}
-          className="mb-4 flex h-9 w-9 items-center justify-center rounded-full border border-primary bg-white shadow-sm"
+          className="mb-4 flex h-9 w-9 items-center justify-center rounded-full border border-black/20 bg-white shadow-md hover:shadow-lg transition-all active:scale-95"
           aria-label="Back to gallery"
         >
-          <FaArrowLeft className="text-primary" />
+          <FaArrowLeft className="text-[#2c2c6c]" />
         </button>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-stretch bg-white rounded-2xl p-4 sm:p-6 shadow-guze">
-          <div className="flex flex-col min-h-[320px] lg:min-h-full">
+        <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-6 overflow-hidden rounded-2xl bg-white p-4 shadow-[0_10px_30px_rgb(0,0,0,0.12)] sm:p-6 lg:grid-cols-2 lg:gap-8 lg:p-8">
+          <div className="flex min-h-[320px] min-w-0 flex-col overflow-hidden lg:min-h-full">
             <SwipeableImageGallery
               images={images}
               title={artwork.title}
               placeholder={ImagePlaceholder}
-              className="flex-1 min-h-[300px] lg:min-h-[480px]"
+              imageFit="contain"
+              className="min-h-[320px] flex-1 lg:min-h-[560px] xl:min-h-[600px]"
               currentIndex={currentImageIndex}
               onIndexChange={setCurrentImageIndex}
             />
@@ -176,7 +177,7 @@ const Print = () => {
                     type="button"
                     onClick={() => setCurrentImageIndex(i)}
                     className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 touch-manipulation ${
-                      i === currentImageIndex ? 'border-primary ring-2 ring-primary/30' : 'border-primary/20 opacity-80'
+                      i === currentImageIndex ? 'border-[#2c2c6c] ring-2 ring-[#2c2c6c]/30' : 'border-[#2c2c6c]/20 opacity-80'
                     }`}
                   >
                     <img src={src} alt="" className="h-full w-full object-cover pointer-events-none" draggable={false} />
@@ -186,69 +187,69 @@ const Print = () => {
             )}
           </div>
 
-          <div className="flex flex-col justify-between gap-6 lg:pl-2">
-            <div className="space-y-5">
-              <h1 className="text-2xl sm:text-3xl font-bold text-primary">{artwork.title}</h1>
+          <div className="flex min-w-0 flex-col justify-between gap-6 overflow-hidden lg:pl-2">
+            <div className="min-w-0 space-y-5">
+              <h1 className="break-words text-2xl font-bold text-[#2c2c6c] sm:text-3xl lg:text-4xl">{artwork.title}</h1>
 
-              <div className="space-y-2 text-sm sm:text-base text-gray-700 border-l-4 border-accent pl-4">
-                <p>{printConfig.disclaimer}</p>
+              <div className="space-y-2 border-l-4 border-[#FFA500] pl-4 text-sm text-gray-700 sm:text-base">
+                <p className="break-words">{printConfig.disclaimer}</p>
                 <p className="text-gray-500">Shipping calculated at checkout.</p>
               </div>
 
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
+              <div className="min-w-0">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
                   Print size
                   {selectedCurrency !== 'RWF' && currencyName ? ` (${selectedCurrency})` : ''}
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
                   {enabledSizes.map((size) => (
                     <button
                       key={size.id}
                       type="button"
                       onClick={() => setSelectedSizeId(size.id)}
-                      className={`rounded-xl border-2 px-2 py-3 text-center transition-all ${
+                      className={`min-w-0 rounded-xl border-2 px-1.5 py-3 text-center transition-all sm:px-2 ${
                         selectedSizeId === size.id
-                          ? 'border-primary bg-primary/10 text-primary font-bold'
-                          : 'border-gray-200 hover:border-primary/40'
+                          ? 'border-[#2c2c6c] bg-[#2c2c6c]/10 font-bold text-[#2c2c6c]'
+                          : 'border-gray-200 bg-white hover:border-[#2c2c6c]/40'
                       }`}
                     >
-                      <span className="block text-sm sm:text-base font-bold leading-tight">
+                      <span className="block truncate text-xs font-bold leading-tight sm:text-sm md:text-base">
                         {formatDisplayPrice(size.price_rwf)}
                       </span>
                       {selectedCurrency !== 'RWF' && (
-                        <span className="block text-[10px] text-gray-400 line-through mt-0.5">
+                        <span className="mt-0.5 block truncate text-[10px] text-gray-400 line-through">
                           {formatFrw(size.price_rwf)}
                         </span>
                       )}
-                      <span className="block text-xs text-gray-500 mt-1">{size.label}</span>
+                      <span className="mt-1 block truncate text-[11px] text-gray-500 sm:text-xs">{size.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div className="space-y-3">
-                <label className="flex items-center gap-3 cursor-pointer">
+                <label className="flex cursor-pointer items-center gap-3">
                   <input
                     type="checkbox"
                     checked={framed}
                     onChange={(e) => setFramed(e.target.checked)}
-                    className="h-4 w-4 rounded text-primary focus:ring-primary"
+                    className="h-4 w-4 shrink-0 rounded text-[#2c2c6c] focus:ring-[#2c2c6c]"
                   />
-                  <span className="text-sm text-gray-800">
+                  <span className="min-w-0 text-sm text-gray-800">
                     Framed{' '}
                     <span className="text-gray-500">
                       (+ {formatDisplayPrice(printConfig.framedExtraRwf)})
                     </span>
                   </span>
                 </label>
-                <label className="flex items-center gap-3 cursor-pointer">
+                <label className="flex cursor-pointer items-center gap-3">
                   <input
                     type="checkbox"
                     checked={canvas}
                     onChange={(e) => setCanvas(e.target.checked)}
-                    className="h-4 w-4 rounded text-primary focus:ring-primary"
+                    className="h-4 w-4 shrink-0 rounded text-[#2c2c6c] focus:ring-[#2c2c6c]"
                   />
-                  <span className="text-sm text-gray-800">
+                  <span className="min-w-0 text-sm text-gray-800">
                     Canvas{' '}
                     <span className="text-gray-500">
                       (+ {formatDisplayPrice(printConfig.canvasExtraRwf)})
@@ -258,14 +259,14 @@ const Print = () => {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-4 pt-2">
-              <div className="guze-print-price text-center sm:text-left">
-                <span className="block text-xs text-gray-500 mb-0.5">Total</span>
-                <span className="text-2xl sm:text-3xl font-bold text-primary">
+            <div className="mt-2 flex min-w-0 flex-col items-stretch justify-between gap-4 border-t border-gray-100 pt-2 sm:flex-row sm:items-end">
+              <div className="rounded-2xl bg-[#FEF7DD] px-4 py-3 text-center sm:min-w-[160px] sm:text-left">
+                <span className="mb-0.5 block text-xs text-gray-500">Total</span>
+                <span className="text-2xl font-bold text-[#2c2c6c] sm:text-3xl">
                   {formatDisplayPrice(totalRwf)}
                 </span>
                 {selectedCurrency !== 'RWF' && (
-                  <span className="block text-xs text-gray-400 mt-0.5">
+                  <span className="mt-0.5 block text-xs text-gray-400">
                     {formatFrw(totalRwf)} · {currencyName}
                   </span>
                 )}
@@ -273,7 +274,7 @@ const Print = () => {
               <button
                 type="button"
                 onClick={handleOrderNow}
-                className="guze-btn-order w-full sm:w-auto shrink-0"
+                className="guze-btn-order w-full min-w-[180px] shrink-0 sm:w-auto"
               >
                 ORDER NOW
               </button>

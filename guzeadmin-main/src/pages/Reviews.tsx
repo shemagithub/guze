@@ -5,6 +5,7 @@ import {
   HiOutlineEye,
 } from "react-icons/hi";
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { ExportDropdown, GuzeAddButton, GuzeSearchField, GuzeSortPanel, PanelRadioGroup, TablePaginationFooter } from "../components";
 import { exportTableData, type ExportFormat } from "../utils/exportFile";
 import { formatFrw } from "../utils/currency";
@@ -201,6 +202,12 @@ const Reviews = () => {
             </div>
             <div className="guze-page-actions">
               <ExportDropdown onExport={handleExport} disabled={sortedRatings.length === 0} />
+              <Link
+                to="/reviews/request"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#2c2c6c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#333B8A]"
+              >
+                Request a review
+              </Link>
               <GuzeAddButton to="/reviews/create-review" label="Add a review" />
             </div>
           </div>

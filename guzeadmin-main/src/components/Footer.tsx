@@ -9,7 +9,6 @@
 // *********************
 
 import { useCompanySettings } from "../context/CompanySettingsContext";
-import { toAbsoluteMediaUrl } from "../utils/url";
 
 const defaultNavigation = [
   {
@@ -111,24 +110,28 @@ const Footer = () => {
   ];
   return (
     <footer className="border-t border-primary/10 bg-white">
-      <div className="mx-auto w-full px-3 py-6 sm:px-5 sm:py-8 md:flex md:items-center md:justify-between lg:px-6 xl:px-8">
-        <div className="flex flex-col items-center gap-3 md:items-start md:gap-2 md:order-1">
-          <p className="text-center md:text-left text-base leading-5 dark:text-secondary text-primary dark:text-secondary max-xl:text-sm">
-             Developed and designed by . © {new Date().getFullYear()} {settings?.companyName || "GUZE"}.
-          </p>
-        </div>
-        <div className="flex flex-col items-center gap-4 md:order-2 md:flex-row md:justify-center md:gap-0 md:space-x-6">
+      <div className="mx-auto flex w-full flex-col items-center justify-between gap-4 px-3 py-6 sm:flex-row sm:items-center sm:gap-6 sm:px-5 sm:py-8 lg:px-6 xl:px-8">
+        <p className="text-center text-sm leading-5 text-primary dark:text-secondary sm:text-left sm:text-base max-xl:text-sm">
+          Developed and designed by . © {new Date().getFullYear()}{" "}
+          {settings?.companyName || "GUZE"}.
+        </p>
+        <nav
+          className="flex flex-row flex-wrap items-center justify-center gap-x-5 gap-y-3 sm:justify-end sm:gap-x-6"
+          aria-label="Social media"
+        >
           {navigation.map((item) => (
             <a
               key={item.name}
               href={item.href}
-              className="dark:text-secondary text-primary dark:hover:text-white hover:text-primary-dark"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary transition-colors hover:text-primary-dark dark:text-secondary dark:hover:text-white"
             >
               <span className="sr-only">{item.name}</span>
               <item.icon />
             </a>
           ))}
-        </div>
+        </nav>
       </div>
     </footer>
   );

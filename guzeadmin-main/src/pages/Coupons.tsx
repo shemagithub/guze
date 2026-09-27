@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import { useState, useEffect } from 'react';
 import { HiPencil, HiTrash, HiRefresh } from 'react-icons/hi';
 import { GuzeAddButton, GuzeFilterPanel, GuzeSearchField, PanelSelect, TablePaginationFooter } from '../components';
@@ -56,7 +57,7 @@ const Coupons = () => {
   });
 
   // API functions
-  const API_BASE_URL = 'https://backend.guzekustomz.com/api/coupons';
+  const COUPONS_API = `${API_BASE_URL}/coupons`;
 
   const fetchCoupons = async () => {
     try {
@@ -67,7 +68,7 @@ const Coupons = () => {
       if (searchTerm) params.append('search', searchTerm);
       if (filterStatus !== 'all') params.append('status', filterStatus);
       
-      const response = await fetch(`${API_BASE_URL}?${params}`);
+      const response = await fetch(`${COUPONS_API}?${params}`);
       const data = await response.json();
       
       if (data.success) {
@@ -85,7 +86,7 @@ const Coupons = () => {
 
   const fetchStats = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/stats`);
+      const response = await fetch(`${COUPONS_API}/stats`);
       const data = await response.json();
       
       if (data.success) {
@@ -173,14 +174,14 @@ const Coupons = () => {
       let response;
       if (editingCoupon) {
         // Update existing coupon
-        response = await fetch(`${API_BASE_URL}/${editingCoupon.id}`, {
+        response = await fetch(`${COUPONS_API}/${editingCoupon.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
       } else {
         // Create new coupon
-        response = await fetch(`${API_BASE_URL}`, {
+        response = await fetch(`${COUPONS_API}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -225,7 +226,7 @@ const Coupons = () => {
 
     try {
       setError(null);
-      const response = await fetch(`${API_BASE_URL}/${id}`, {
+      const response = await fetch(`${COUPONS_API}/${id}`, {
         method: 'DELETE'
       });
       
@@ -246,7 +247,7 @@ const Coupons = () => {
   const toggleCouponStatus = async (id: number) => {
     try {
       setError(null);
-      const response = await fetch(`${API_BASE_URL}/${id}/toggle-status`, {
+      const response = await fetch(`${COUPONS_API}/${id}/toggle-status`, {
         method: 'PATCH'
       });
       

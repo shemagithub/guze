@@ -1,6 +1,7 @@
 import { pool } from '../index.js';
 import fs from 'fs';
 import path from 'path';
+import { assertAdminRequest, isAdminUser as sharedIsAdminUser } from '../utils/authUser.js';
 
 const PRODUCT_STATUSES = ['available', 'sold'];
 const PRODUCT_REORDER_VALUES = ['on', 'off'];
@@ -246,7 +247,12 @@ export async function updateProduct(req, res) {
       values
     );
 
-    res.json({ message: 'Product updated successfully', affectedRows: result.affectedRows });
+    const [rows] = await pool.query('SELECT * FROM products WHERE id = ?', [id]);
+    res.json({
+      message: 'Product updated successfully',
+      affectedRows: result.affectedRows,
+      product: rows[0] || null,
+    });
   } catch (err) {
     console.error('Error updating product:', err);
     res.status(500).json({ error: 'Failed to update product.' });
@@ -325,18 +331,19 @@ async function ensureProductRatingsTable() {
   await pool.query(
     `CREATE TABLE IF NOT EXISTS product_ratings (
       id INT AUTO_INCREMENT PRIMARY KEY,
-      user_id INT NOT NULL,
+      user_id INT NULL,
       product_id INT NULL,
       rating TINYINT NOT NULL,
       comment TEXT NULL,
       review_image VARCHAR(255) NULL,
       custom_title VARCHAR(255) NULL,
       reviewer_name VARCHAR(120) NULL,
+      source VARCHAR(32) NULL DEFAULT 'user',
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       INDEX idx_product_id (product_id),
       CONSTRAINT fk_rating_user FOREIGN KEY (user_id) REFERENCES users(id)
-        ON DELETE CASCADE ON UPDATE CASCADE
+        ON DELETE SET NULL ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`
   );
 
@@ -416,7 +423,7 @@ async function migrateProductRatingsSchema() {
 }
 
 function isAdminUser(req) {
-  return String(req.user?.role || req.user?.Role || '').toLowerCase() === 'admin';
+  return sharedIsAdminUser(req);
 }
 
 function sanitizeReviewComment(raw) {
@@ -534,7 +541,7 @@ export async function getPublicProductReviews(req, res) {
               u.name AS customer_name, u.profile_image AS profile_image
        FROM product_ratings pr
        LEFT JOIN products p ON p.id = pr.product_id
-       JOIN users u ON u.id = pr.user_id
+       LEFT JOIN users u ON u.id = pr.user_id
        WHERE pr.rating >= 4
          AND pr.comment IS NOT NULL
          AND TRIM(pr.comment) <> ''
@@ -553,7 +560,7 @@ export async function getPublicProductReviews(req, res) {
                 u.name AS customer_name, u.profile_image AS profile_image
          FROM product_ratings pr
          LEFT JOIN products p ON p.id = pr.product_id
-         JOIN users u ON u.id = pr.user_id
+         LEFT JOIN users u ON u.id = pr.user_id
          WHERE pr.rating >= 4
          ORDER BY pr.updated_at DESC
          LIMIT ?`,
@@ -601,6 +608,9 @@ export async function getPublicProductReviews(req, res) {
 // Get all product ratings with product and user information (for admin)
 export async function getAllProductRatings(req, res) {
   try {
+    if (!(await assertAdminRequest(req))) {
+      return res.status(403).json({ error: 'Admin access required.' });
+    }
     await ensureProductRatingsTable();
 
     const [rows] = await pool.query(
@@ -625,6 +635,10 @@ export async function getAllProductRatings(req, res) {
 // Delete a product rating (for admin)
 export async function deleteProductRating(req, res) {
   try {
+    if (!(await assertAdminRequest(req))) {
+      return res.status(403).json({ error: 'Admin access required.' });
+    }
+
     const { id } = req.params;
     
     // Check if rating exists
@@ -660,7 +674,7 @@ export async function deleteProductRating(req, res) {
 
 export async function createAdminReview(req, res) {
   try {
-    if (!isAdminUser(req)) {
+    if (!(await assertAdminRequest(req))) {
       return res.status(403).json({ error: 'Admin access required.' });
     }
 
@@ -719,7 +733,7 @@ export async function createAdminReview(req, res) {
 
 export async function updateAdminReview(req, res) {
   try {
-    if (!isAdminUser(req)) {
+    if (!(await assertAdminRequest(req))) {
       return res.status(403).json({ error: 'Admin access required.' });
     }
 

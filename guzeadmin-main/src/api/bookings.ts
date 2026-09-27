@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../config/api';
+import { API_BASE_URL, BACKEND_ORIGIN } from '../config/api';
 import { getAuthHeaders } from '../utils/auth';
 
 export interface Booking {
@@ -53,7 +53,7 @@ export async function getBookings(): Promise<{ bookings: Booking[]; count: numbe
     return { bookings: data.bookings || [], count: data.count || 0 };
   } catch (error) {
     if (error instanceof TypeError && error.message.includes('fetch')) {
-      throw new Error('Cannot connect to backend server. Please make sure the server is running on https://backend.guzekustomz.com');
+      throw new Error(`Cannot connect to backend server. Please make sure the server is running on ${BACKEND_ORIGIN}`);
     }
     throw error;
   }
@@ -151,7 +151,7 @@ export async function getBookingStats(): Promise<BookingStats> {
     return data.stats;
   } catch (error) {
     if (error instanceof TypeError && error.message.includes('fetch')) {
-      throw new Error('Cannot connect to backend server. Please make sure the server is running on https://backend.guzekustomz.com');
+      throw new Error(`Cannot connect to backend server. Please make sure the server is running on ${BACKEND_ORIGIN}`);
     }
     throw error;
   }

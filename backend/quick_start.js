@@ -29,11 +29,18 @@ JWT_SECRET=your-secret-key-change-this-in-production
 # Server Configuration
 PORT=5000
 
-# Email Configuration (optional)
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USER=your-email@gmail.com
-EMAIL_PASS=your-app-password`;
+# Email — cPanel SSL/TLS (info@guzekustomz.com)
+EMAIL_HOST=guzekustomz.com
+EMAIL_PORT=465
+EMAIL_SECURE=true
+EMAIL_USER=info@guzekustomz.com
+EMAIL_PASSWORD=your-mailbox-password
+IMAP_HOST=guzekustomz.com
+IMAP_PORT=993
+IMAP_SECURE=true
+MAIL_FROM=info@guzekustomz.com
+ADMIN_EMAIL=guzekustomz@gmail.com
+ADMIN_LOGIN_VERIFY_EMAIL=rhemankunda@gmail.com`;
 
       fs.writeFileSync(envPath, envContent);
       console.log('✅ .env file created');

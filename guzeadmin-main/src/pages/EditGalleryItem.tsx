@@ -328,7 +328,7 @@ const EditGalleryItem = () => {
                           {!imageFiles.frontimage && item.frontimage && (
                             <div className="text-center">
                               <img
-                                src={getGalleryImageUrl(item.frontimage) || ''}
+                                src={getGalleryImageUrl(item.frontimage, item.updated_at || item.id) || ''}
                                 alt="Current Main Image"
                                 className="w-20 h-20 object-cover rounded border"
                                 onError={(e) => {
@@ -372,7 +372,7 @@ const EditGalleryItem = () => {
                             {!imageFiles[`image${num}` as keyof typeof imageFiles] && item[`image${num}` as keyof GalleryItem] && (
                               <div className="text-center">
                                 <img
-                                  src={getGalleryImageUrl(item[`image${num}` as keyof GalleryItem] as string) || ''}
+                                  src={getGalleryImageUrl(item[`image${num}` as keyof GalleryItem] as string, item.updated_at || item.id) || ''}
                                   alt={`Current Additional Image ${num}`}
                                   className="w-20 h-20 object-cover rounded border"
                                   onError={(e) => {

@@ -34,7 +34,9 @@ export const getPublicBasicSettings = async (req, res) => {
         company_tagline: basic.company_tagline?.value || '',
         company_description: basic.company_description?.value || '',
         mission_statement: basic.mission_statement?.value || '',
-        vision_statement: basic.vision_statement?.value || ''
+        vision_statement: basic.vision_statement?.value || '',
+        app_store_url: branding.app_store_url?.value || '',
+        play_store_url: branding.play_store_url?.value || '',
       }
     });
   } catch (error) {
@@ -700,7 +702,7 @@ export const uploadTeamMemberImage = async (req, res) => {
       return res.status(400).json({ success: false, message: 'No file uploaded' });
     }
     const { id } = req.params;
-    const fileUrl = `/teamImage/${req.file.filename}`;
+    const fileUrl = `/memberImage/${req.file.filename}`;
     if (id && id !== 'new') {
       await CompanySettingsService.setTeamMemberImage(id, fileUrl);
     }

@@ -1,5 +1,7 @@
 import { pool } from '../index.js';
 import { generateVerificationCode, sendVerificationEmail } from '../services/emailService.js';
+import { normalizeUserRecord } from '../utils/authUser.js';
+import { getJwtSecret } from '../loadEnv.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
@@ -38,7 +40,7 @@ export const authenticateToken = async (req, res, next) => {
 
     let decoded;
     try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+      decoded = jwt.verify(token, getJwtSecret());
     } catch (jwtError) {
       if (jwtError.name !== 'TokenExpiredError') {
         console.warn('JWT verification failed:', jwtError.name);
@@ -76,8 +78,7 @@ export const authenticateToken = async (req, res, next) => {
       });
     }
 
-    // Verify user is active (if status field exists)
-    const user = users[0];
+    const user = normalizeUserRecord(users[0]);
     if (user.status === 'inactive' || user.status === 'deleted') {
       console.error(`User ID ${user.id} is inactive or deleted`);
       return res.status(401).json({ 
@@ -146,7 +147,7 @@ export async function createUser(req, res) {
     try {
       const token = extractBearerToken(req);
       if (token) {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+        const decoded = jwt.verify(token, getJwtSecret());
         const adminId = decoded.userId || decoded.id;
         if (adminId) {
           const [admins] = await pool.query(

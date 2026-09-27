@@ -271,7 +271,7 @@ const ArtworkCard = ({ artwork }) => {
 
   return (
     <>
-      <div className="mb-8 sm:mb-12 bg-white rounded-2xl p-4 sm:p-6 lg:p-8 shadow-[0_10px_30px_rgb(0,0,0,0.12)]">
+      <div className="mb-8 sm:mb-12 w-full bg-white rounded-2xl p-4 sm:p-6 lg:p-8 shadow-[0_10px_30px_rgb(0,0,0,0.12)] overflow-hidden">
         <ArtworkDetailLayout
           title={normalized.title}
           description={normalized.description}
@@ -279,7 +279,7 @@ const ArtworkCard = ({ artwork }) => {
           artist={normalized.artist}
           images={images}
           placeholder={ImagePlaceholder}
-          imageFit="cover"
+          imageFit="contain"
           onSlideClick={images.length ? openFullscreenAt : undefined}
           currentImageIndex={currentImageIndex}
           onIndexChange={setCurrentImageIndex}
@@ -372,7 +372,7 @@ const ArtGalleryPage = () => {
       ]}
     />
     <div className="bg-[#FEF7DD] min-h-screen pt-20 sm:pt-24 md:pt-28 pb-8 sm:pb-12">
-      <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12">
+      <div className="mx-auto w-full max-w-[1440px] px-4 md:px-6">
         {/* Header with Navigation */}
         <div className="mb-6 sm:mb-8 md:mb-10">
           {/* Page Navigation */}

@@ -1,3 +1,4 @@
+import { compressUploadedImages } from '../middleware/compressUploadedImages.js';
 import express from 'express';
 import { authenticateToken } from '../controllers/users.js';
 import multer from 'multer';
@@ -133,9 +134,9 @@ router.put('/values', updateCompanyValues);
 // Upload company logo
 router.post('/logo', uploadCompanyLogo);
 // Upload company logo file
-router.post('/logo/upload', uploadLogo.single('logo'), uploadCompanyLogoFile);
+router.post('/logo/upload', uploadLogo.single('logo'), compressUploadedImages, uploadCompanyLogoFile);
 // Upload member image (optional :id to immediately assign)
-router.post('/team/:id/image', uploadMember.single('image'), async (req, res) => {
+router.post('/team/:id/image', uploadMember.single('image'), compressUploadedImages, async (req, res) => {
   try {
     const { id } = req.params;
     const url = `/memberImage/${req.file.filename}`;

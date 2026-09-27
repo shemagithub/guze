@@ -1,5 +1,9 @@
 import { pool } from '../index.js';
 import { sendReturnRequestAdminNotification } from '../services/emailService.js';
+import {
+  notifyReturnStatusChange,
+  notifyReturnSubmitted,
+} from '../services/notificationService.js';
 
 const ensureReturnsTableSQL = `
 CREATE TABLE IF NOT EXISTS order_returns (
@@ -77,6 +81,8 @@ export const createReturnRequest = async (req, res) => {
         }
       })
       .catch((err) => console.error('Failed to send admin return notification:', err));
+
+    notifyReturnSubmitted(userId, returnRequest).catch(() => {});
 
     return res.status(201).json({ success: true, returnRequest });
   } catch (error) {
@@ -206,8 +212,13 @@ export const updateReturnStatus = async (req, res) => {
       LEFT JOIN users u ON r.user_id = u.id
       WHERE r.id = ?
     `, [id]);
-    
-    return res.json({ success: true, returnRequest: rows[0] });
+
+    const returnRequest = rows[0];
+    if (returnRequest?.user_id) {
+      notifyReturnStatusChange(returnRequest.user_id, returnRequest, status).catch(() => {});
+    }
+
+    return res.json({ success: true, returnRequest });
   } catch (error) {
     console.error('updateReturnStatus error:', error);
     return res.status(500).json({ success: false, error: 'Failed to update return status' });

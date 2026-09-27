@@ -52,6 +52,7 @@ const GuzeQuillGallery = lazy(() => import('./pages/GuzeQuillGallery'));
 const GuzeQuillCreate = lazy(() => import('./pages/GuzeQuillCreate'));
 const CustomOrder = lazy(() => import('./pages/CustomOrder'));
 const CustomOrderPayment = lazy(() => import('./pages/CustomOrderPayment'));
+const ReviewInvite = lazy(() => import('./pages/ReviewInvite'));
 
 const PageLoader = () => (
   <LoadingScreen fullScreen text="Loading page..." bgClassName="bg-[#FEF7DD]" />
@@ -93,6 +94,7 @@ const App = () => {
                 <Login />
               </ProtectedRoute>
             } />
+            <Route path="/review/:token" element={<ReviewInvite />} />
             <Route path="/verification" element={
               <ProtectedRoute requireAuth={false}>
                 <Verification />

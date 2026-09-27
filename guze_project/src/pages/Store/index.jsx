@@ -15,6 +15,7 @@ import {
 } from '~utils/guestStorage';
 import { useAuth } from '~contexts/AuthContext';
 import LoadingScreen from '~components/LoadingScreen';
+import OptimizedImage from '~components/OptimizedImage';
 import Seo from '~components/SEO/Seo';
 import Breadcrumbs from '~components/SEO/Breadcrumbs';
 
@@ -179,10 +180,11 @@ const ShoeCard = ({ shoe }) => {
     <article className="flex flex-col rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-shadow duration-200 hover:shadow-[0_4px_20px_rgba(0,0,0,0.08)]">
       <div className="mb-3 overflow-hidden rounded-xl bg-white ring-1 ring-black/[0.05] sm:mb-4">
         <div className="flex aspect-[4/3] items-center justify-center p-3 sm:p-4">
-          <img
+          <OptimizedImage
             src={shoe.images?.[0]?.url || shoe.image}
             alt={`${shoe.name} - Front View`}
             className="max-h-full w-full object-contain"
+            fit="contain"
           />
         </div>
       </div>

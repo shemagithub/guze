@@ -5,6 +5,7 @@ import {
   sendOrderConfirmationEmail,
   sendAdminOrderNotificationEmail,
 } from './emailService.js';
+import { notifyOrderPaymentChange } from './notificationService.js';
 
 function parseOrderItems(row) {
   if (!row?.items) return [];
@@ -200,6 +201,10 @@ export async function notifyOrderPaid(orderId, { previousStatus = 'pending' } = 
         previousStatus,
         'paid'
       ).catch((err) => console.error('Payment status email error:', err.message));
+
+      if (order.user_id) {
+        notifyOrderPaymentChange(order.user_id, order, previousStatus, 'paid').catch(() => {});
+      }
     }
 
     await sendDeferredOrderEmails(order, items);

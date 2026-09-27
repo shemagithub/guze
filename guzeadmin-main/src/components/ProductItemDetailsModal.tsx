@@ -1,4 +1,5 @@
-﻿import React from 'react';
+import { PRODUCT_IMAGE_BASE } from '../config/api';
+import React from 'react';
 import { HiOutlineX } from 'react-icons/hi';
 import { formatMoney } from '../utils/currency';
 
@@ -36,7 +37,7 @@ const ProductItemDetailsModal: React.FC<ProductItemDetailsModalProps> = ({
 }) => {
   if (!isOpen || !item) return null;
 
-  const IMAGE_BASE = 'https://backend.guzekustomz.com/productImage/';
+  const IMAGE_BASE = PRODUCT_IMAGE_BASE;
   const imageUrl = item.product_image 
     ? `${IMAGE_BASE}${item.product_image}` 
     : 'https://via.placeholder.com/400x400?text=No+Image';

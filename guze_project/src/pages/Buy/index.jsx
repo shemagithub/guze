@@ -159,8 +159,8 @@ const Buy = () => {
   );
 
   return (
-    <div className="bg-[#FEF7DD] min-h-screen pt-4 sm:pt-8 md:pt-12 pb-4 sm:pb-6 px-4 sm:px-6">
-      <div className="max-w-[1440px] mx-auto">
+    <div className="bg-[#FEF7DD] min-h-screen pt-4 sm:pt-8 md:pt-12 pb-24 sm:pb-8 px-4 md:px-6">
+      <div className="max-w-[1440px] mx-auto w-full">
         <div className="flex items-center justify-between mb-4 mt-20 sm:mt-10 sm:mb-6">
           <button
             type="button"
@@ -173,7 +173,7 @@ const Buy = () => {
           <div className="w-8" />
         </div>
 
-        <div className="max-w-8xl mx-auto bg-white rounded-2xl p-4 sm:p-6 lg:p-8 shadow-[0_10px_30px_rgb(0,0,0,0.12)]">
+        <div className="w-full bg-white rounded-2xl p-4 sm:p-6 lg:p-8 shadow-[0_10px_30px_rgb(0,0,0,0.12)] overflow-hidden">
           <ArtworkDetailLayout
             title={artwork?.title || artwork?.name || 'Artwork'}
             description={artwork?.description}
@@ -181,7 +181,7 @@ const Buy = () => {
             artist={artwork?.artist}
             images={images}
             placeholder={ImagePlaceholder}
-            imageFit="cover"
+            imageFit="contain"
             onSlideClick={displayImages.length ? openFullscreenAt : undefined}
             currentImageIndex={currentImageIndex}
             onIndexChange={setCurrentImageIndex}

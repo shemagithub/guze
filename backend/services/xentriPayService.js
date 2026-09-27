@@ -617,28 +617,53 @@ export async function validateAccountName({ accountNumber, bankId }) {
   });
 }
 
+/** Unwrap common XentriPay envelope shapes before reading wallet fields. */
+function unwrapWalletPayload(raw) {
+  if (!raw || typeof raw !== 'object') return raw;
+  if (raw.wallet && typeof raw.wallet === 'object') return raw.wallet;
+  if (raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)) {
+    if (raw.data.wallet && typeof raw.data.wallet === 'object') return raw.data.wallet;
+    return raw.data;
+  }
+  if (raw.result && typeof raw.result === 'object') return raw.result;
+  return raw;
+}
+
 /** Parse XentriPay wallet payload into a stable shape for admin UI. */
 export function normalizeWalletResponse(raw) {
-  if (!raw || typeof raw !== 'object') {
+  const payload = unwrapWalletPayload(raw);
+  if (!payload || typeof payload !== 'object') {
     const err = new Error('Invalid wallet response from XentriPay');
     err.status = 502;
     throw err;
   }
 
-  const balanceSource = raw.balance ?? raw.availableBalance ?? raw.walletBalance ?? '0';
+  const balanceSource =
+    payload.balance ??
+    payload.availableBalance ??
+    payload.available_balance ??
+    payload.walletBalance ??
+    payload.wallet_balance ??
+    payload.currentBalance ??
+    payload.amount ??
+    '0';
   const balanceDigits = String(balanceSource).replace(/[^\d.-]/g, '');
   const balance = Number.parseFloat(balanceDigits);
-  const currency = String(raw.currency || 'RWF').toUpperCase();
+  const currency = String(payload.currency || payload.currencyCode || 'RWF').toUpperCase();
 
   return {
-    walletId: raw.walletId ?? raw.id ?? null,
-    businessAccountId: raw.businessAccountId ?? null,
+    walletId: payload.walletId ?? payload.wallet_id ?? payload.id ?? null,
+    businessAccountId: payload.businessAccountId ?? payload.business_account_id ?? null,
     businessName:
-      raw.businessName || raw.name || getXentriPayConfig().businessName || 'Business wallet',
+      payload.businessName ||
+      payload.business_name ||
+      payload.name ||
+      getXentriPayConfig().businessName ||
+      'Business wallet',
     balance: Number.isFinite(balance) ? balance : 0,
     balanceRaw: String(balanceSource),
     currency,
-    active: raw.active !== false,
+    active: payload.active !== false,
     fetchedAt: new Date().toISOString(),
   };
 }

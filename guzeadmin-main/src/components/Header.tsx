@@ -6,6 +6,7 @@
 // Component call: <Header />
 // *********************
 
+import { mediaUrl } from "../config/api";
 import { HiOutlineBell } from "react-icons/hi";
 import { HiOutlineMenu } from "react-icons/hi";
 import { useAppDispatch } from "../hooks";
@@ -41,7 +42,7 @@ const Header = () => {
   const displayName = user?.name || user?.Name || "User";
   const displayRole = user?.role || user?.Role || "Admin";
   const profileImage = user?.profile_image
-    ? `https://backend.guzekustomz.com/profileImage/${user.profile_image}`
+    ? mediaUrl(`profileImage/${user.profile_image}`) || defaultProfile
     : defaultProfile;
   const logo = toAbsoluteMediaUrl(settings?.logoUrl) || defaultLogo;
   const brandName = settings?.companyName || "GUZE";

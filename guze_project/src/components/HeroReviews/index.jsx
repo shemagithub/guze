@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { FaStar, FaUser } from "react-icons/fa";
-import { API_BASE_URL, BACKEND_ORIGIN, PROFILE_IMAGE_BASE } from "~config/api";
+import { FaStar } from "react-icons/fa";
+import { API_BASE_URL, BACKEND_ORIGIN } from "~config/api";
 
 function Stars({ rating = 5 }) {
   const n = Math.max(1, Math.min(5, Math.round(Number(rating) || 5)));
@@ -27,32 +27,6 @@ function firstPublicName(full) {
   return `${parts[0]} ${parts[1][0]}.`;
 }
 
-function initialsFromName(name) {
-  const parts = String(name || "")
-    .replace(/\./g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!parts.length) return "G";
-  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-}
-
-function profileImageUrl(filename) {
-  if (!filename) return null;
-  const raw = String(filename).trim();
-  if (!raw) return null;
-  if (raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("data:")) {
-    return raw;
-  }
-  if (raw.startsWith("/profileImage/")) {
-    return `${BACKEND_ORIGIN}${raw}`;
-  }
-  if (raw.startsWith("profileImage/")) {
-    return `${BACKEND_ORIGIN}/${raw}`;
-  }
-  return `${PROFILE_IMAGE_BASE}${raw.replace(/^\//, "")}`;
-}
-
 function reviewImageUrl(filename) {
   if (!filename) return null;
   const raw = String(filename).trim();
@@ -62,44 +36,12 @@ function reviewImageUrl(filename) {
   return `${BACKEND_ORIGIN}/reviewImage/${raw.replace(/^\//, "")}`;
 }
 
-function ReviewerAvatar({ name, src }) {
-  const [failed, setFailed] = useState(false);
-  const showImage = Boolean(src) && !failed;
-
-  return (
-    <div
-      className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#333B8A]/15 bg-[#333B8A]/10
-        shadow-[0_4px_12px_-6px_rgba(44,44,108,0.45)]"
-      aria-hidden={!showImage}
-    >
-      {showImage ? (
-        <img
-          src={src}
-          alt=""
-          className="h-full w-full object-cover"
-          loading="lazy"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center text-[#333B8A]">
-          {name ? (
-            <span className="text-xs font-bold tracking-wide">{initialsFromName(name)}</span>
-          ) : (
-            <FaUser className="text-sm opacity-70" />
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function mapRatingsPayload(data) {
   // Dedicated public endpoint shape
   if (Array.isArray(data?.reviews)) {
     return {
       reviews: data.reviews.map((r) => ({
         ...r,
-        profileImageUrl: profileImageUrl(r.profileImage || r.profile_image),
         reviewImageUrl: reviewImageUrl(r.reviewImage || r.review_image),
       })),
       average: data?.average != null ? Number(data.average) : null,
@@ -123,7 +65,6 @@ function mapRatingsPayload(data) {
         text: comment || `Rated ${productTitle || "Guze"} ${Number(r.rating) || 0}/5`,
         name,
         productTitle,
-        profileImageUrl: profileImageUrl(r.profile_image || r.profileImage),
         reviewImageUrl: reviewImageUrl(r.review_image || r.reviewImage),
       };
     });
@@ -137,8 +78,7 @@ function mapRatingsPayload(data) {
 }
 
 async function loadClientReviews() {
-  // Use the ratings endpoint that is already live (avoids 404 until /ratings/public is deployed).
-  const res = await fetch(`${API_BASE_URL}/products/ratings`);
+  const res = await fetch(`${API_BASE_URL}/products/ratings/public?limit=12`);
   if (!res.ok) throw new Error("Failed to load reviews");
   const data = await res.json();
   return mapRatingsPayload(data);
@@ -258,17 +198,11 @@ const HeroReviews = () => {
             </p>
           </blockquote>
           <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <ReviewerAvatar
-                name={review.name}
-                src={review.profileImageUrl || review.reviewImageUrl}
-              />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-[#333B8A]">{review.name}</p>
-                <p className="truncate text-xs text-gray-500">
-                  {review.productTitle || "Verified customer"}
-                </p>
-              </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-[#333B8A]">{review.name}</p>
+              <p className="truncate text-xs text-gray-500">
+                {review.productTitle || "Verified customer"}
+              </p>
             </div>
             {reviews.length > 1 && (
               <div className="flex shrink-0 gap-1.5" role="tablist" aria-label="Review slides">

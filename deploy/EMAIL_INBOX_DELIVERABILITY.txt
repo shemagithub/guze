@@ -1,0 +1,59 @@
+================================================================================
+  GUZE — stop notification emails landing in Gmail Spam
+  Recipient: guzekustomz@gmail.com
+  From: info@guzekustomz.com (SMTP on b.guzekustomz.com)
+================================================================================
+
+WHAT WE FIXED IN CODE (redeploy these files)
+  services/mailConfig.js
+  services/emailService.js
+  services/mailboxService.js
+  controllers/contact.js
+
+  Changes:
+  - Consistent From: "Guze Kustomz" <info@guzekustomz.com>
+  - Envelope sender matches SMTP login (SPF/DKIM alignment)
+  - Plain-text + HTML multipart (not HTML-only)
+  - Domain Message-ID + Reply-To
+  - Clean subjects (no emoji spam signals)
+  - Admin alerts go to BOTH:
+      guzekustomz@gmail.com
+      info@guzekustomz.com   ← always lands in your Guze mailbox
+
+DEPLOY
+  1. Upload the 4 files into the Node app root on cPanel
+  2. Restart the Node.js app (b.guzekustomz.com)
+  3. Trigger a test (contact form or place a small order)
+
+ONE-TIME GMAIL STEPS (required for inbox trust)
+  1. Open Gmail → Spam
+  2. Find a message from info@guzekustomz.com
+  3. Open it → "Report not spam" / "Not spam"
+  4. Gmail → Contacts → create contact: info@guzekustomz.com
+  5. Optional filter:
+       From: info@guzekustomz.com
+       → Never send it to Spam
+       → Also apply to matching conversations
+
+CPANEL EMAIL DELIVERABILITY (already mostly OK)
+  Your DNS currently has:
+    SPF   ✓  v=spf1 +a +mx +ip4:... include:spf.web-hosting.com ~all
+    DKIM  ✓  default._domainkey
+    DMARC ✓  v=DMARC1; p=none;
+
+  Strengthen DMARC when ready (cPanel → Email Deliverability / Zone Editor):
+    _dmarc  TXT  v=DMARC1; p=quarantine; rua=mailto:info@guzekustomz.com; pct=100
+
+  Confirm: cPanel → Email Deliverability → guzekustomz.com → all green.
+
+ALSO CHECK
+  ADMIN_EMAIL=guzekustomz@gmail.com
+  MAIL_FROM=info@guzekustomz.com
+  EMAIL_USER=info@guzekustomz.com
+  EMAIL_PASSWORD=<mailbox password>
+
+BACKUP INBOX
+  Even if Gmail is slow to trust the domain, Admin → Emails (info@)
+  will show the same notifications after this deploy.
+
+================================================================================

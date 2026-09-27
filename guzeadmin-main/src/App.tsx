@@ -8,6 +8,7 @@ import RequireAuth from "./components/RequireAuth";
 const CreateOrder = lazy(() => import("./pages/CreateOrder"));
 const CreateProduct = lazy(() => import("./pages/CreateProduct"));
 const CreateReview = lazy(() => import("./pages/CreateReview"));
+const RequestReview = lazy(() => import("./pages/RequestReview"));
 const CreateUser = lazy(() => import("./pages/CreateUser"));
 const EditOrder = lazy(() => import("./pages/EditOrder"));
 const EditProduct = lazy(() => import("./pages/EditProduct"));
@@ -31,6 +32,7 @@ const Services = lazy(() => import("./pages/Services"));
 const ArtGallery = lazy(() => import("./pages/ArtGallery"));
 const Contacts = lazy(() => import("./pages/Contacts"));
 const Settings = lazy(() => import("./pages/Settings"));
+const MobileApp = lazy(() => import("./pages/MobileApp"));
 const SearchResults = lazy(() => import("./pages/SearchResults"));
 const Transactions = lazy(() => import("./pages/Transactions"));
 const Payments = lazy(() => import("./pages/Payments"));
@@ -98,8 +100,9 @@ const router = createBrowserRouter(
       { path: "/services", element: <Services />, errorElement: <RouteError /> },
       { path: "/services/create-service", element: <Services />, errorElement: <RouteError /> },
       { path: "/reviews", element: <Reviews />, errorElement: <RouteError /> },
-      { path: "/reviews/:id", element: <EditReview />, errorElement: <RouteError /> },
       { path: "/reviews/create-review", element: <CreateReview />, errorElement: <RouteError /> },
+      { path: "/reviews/request", element: <RequestReview />, errorElement: <RouteError /> },
+      { path: "/reviews/:id", element: <EditReview />, errorElement: <RouteError /> },
       { path: "/users", element: <Users />, errorElement: <RouteError /> },
       { path: "/users/:id", element: <ViewUser />, errorElement: <RouteError /> },
       { path: "/users/:id/edit", element: <EditUser />, errorElement: <RouteError /> },
@@ -124,6 +127,7 @@ const router = createBrowserRouter(
       { path: "/delivery-fees", element: <DeliveryFees />, errorElement: <RouteError /> },
       { path: "/pricing-regions", element: <PricingRegions />, errorElement: <RouteError /> },
       { path: "/emails", element: <Emails />, errorElement: <RouteError /> },
+      { path: "/mobile-app", element: <MobileApp />, errorElement: <RouteError /> },
       { path: "/settings", element: <Settings />, errorElement: <RouteError /> },
       { path: "*", element: <div className="p-6">Page not found</div>, errorElement: <RouteError /> },
     ],

@@ -1,3 +1,4 @@
+import { mediaUrl } from "../config/api";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 // Sidebar removed - now handled by layout
@@ -51,7 +52,7 @@ const ViewUser = () => {
             <div className="bg-white dark:bg-primary-dark border border-gray-700 p-4">
               <h3 className="text-xl font-semibold mb-3 dark:text-secondary text-primary">Profile Image</h3>
               {user.profile_image ? (
-                <img className="w-32 h-32 object-cover rounded" src={`https://backend.guzekustomz.com/profileImage/${user.profile_image}`} alt="Profile" />
+                <img className="w-32 h-32 object-cover rounded" src={mediaUrl(`profileImage/${user.profile_image}`) || ''} alt="Profile" />
               ) : (
                 <div className="text-gray-500">No image</div>
               )}
@@ -67,7 +68,7 @@ const ViewUser = () => {
                 {addresses.map((addr) => (
                   <div key={addr.id} className="border border-gray-700 p-4 bg-white dark:bg-primary-dark">
                     <p className="font-semibold dark:text-secondary text-primary">{addr.first_name} {addr.last_name}</p>
-                    <p className="dark:text-secondary text-primary">{addr.email} • {addr.phone}</p>
+                    <p className="dark:text-secondary text-primary">{addr.email} ï¿½ {addr.phone}</p>
                     <p className="dark:text-secondary text-primary">{addr.street_address}{addr.street_address2 ? `, ${addr.street_address2}` : ''}</p>
                     <p className="dark:text-secondary text-primary">{addr.city}, {addr.province} {addr.zip_code}</p>
                     <p className="dark:text-secondary text-primary">{addr.country}</p>

@@ -4,30 +4,44 @@ import { BACKEND_ORIGIN } from '../config/api';
 
 export const BACKEND_URL = BACKEND_ORIGIN;
 
+/** Bust browser/CDN cache after upload while keeping stable URLs. */
+function withCacheBust(
+  url: string,
+  cacheKey?: string | number | null
+): string {
+  if (!cacheKey) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}v=${encodeURIComponent(String(cacheKey))}`;
+}
+
 /**
  * Constructs the full URL for a product image
  * @param filename - The image filename from the database
- * @returns The complete image URL
+ * @param cacheKey - Optional version (updated_at / id) to force refresh after upload
  */
-export const getProductImageUrl = (filename: string | null | undefined): string | null => {
+export const getProductImageUrl = (
+  filename: string | null | undefined,
+  cacheKey?: string | number | null
+): string | null => {
   if (!filename) return null;
-  
-  // Remove any leading slashes to avoid double slashes
+
   const cleanFilename = filename.replace(/^\/+/, '');
-  return `${BACKEND_URL}/productImage/${cleanFilename}`;
+  return withCacheBust(`${BACKEND_URL}/productImage/${cleanFilename}`, cacheKey ?? cleanFilename);
 };
 
 /**
  * Constructs the full URL for a gallery image
  * @param filename - The image filename from the database
- * @returns The complete image URL
+ * @param cacheKey - Optional version (updated_at / id) to force refresh after upload
  */
-export const getGalleryImageUrl = (filename: string | null | undefined): string | null => {
+export const getGalleryImageUrl = (
+  filename: string | null | undefined,
+  cacheKey?: string | number | null
+): string | null => {
   if (!filename) return null;
-  
-  // Remove any leading slashes to avoid double slashes
+
   const cleanFilename = filename.replace(/^\/+/, '');
-  return `${BACKEND_URL}/galleryImage/${cleanFilename}`;
+  return withCacheBust(`${BACKEND_URL}/galleryImage/${cleanFilename}`, cacheKey ?? cleanFilename);
 };
 
 /**

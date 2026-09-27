@@ -1,3 +1,4 @@
+import { compressUploadedImages } from '../middleware/compressUploadedImages.js';
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
@@ -45,7 +46,7 @@ const upload = multer({
 });
 
 // Create user (with image upload)
-router.post('/', upload.single('profileImage'), createUser);
+router.post('/', upload.single('profileImage'), compressUploadedImages, createUser);
 
 // Email verification routes
 router.post('/verify-email', verifyEmail);
@@ -76,7 +77,7 @@ router.delete('/account', authenticateToken, deleteAccount);
 router.get('/:id', getUserById);
 
 // Update user
-router.put('/:id', upload.single('profileImage'), updateUser);
+router.put('/:id', upload.single('profileImage'), compressUploadedImages, updateUser);
 
 // Delete user
 router.delete('/:id', deleteUser);

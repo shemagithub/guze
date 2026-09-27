@@ -1,0 +1,50 @@
+================================================================================
+  FIX: Admin 401s + Mailbox 500s on b.guzekustomz.com
+================================================================================
+
+WHAT THE ERRORS MEAN
+  401 on /api/auth/verify, payments, orders…
+    → Admin session token is invalid/expired OR JWT_SECRET changed.
+    → Fix: Restart backend with correct .env, then LOG IN AGAIN.
+
+  500 on /api/mailbox/*
+    → IMAP/SMTP credentials missing or wrong (EMAIL_PASSWORD).
+    → Your cPanel Node.js “Environment variables” list looked empty.
+
+ON CPANEL (Application root: backend.guzekustomz.com)
+  1. File Manager → backend.guzekustomz.com → confirm .env exists.
+     If missing, create .env from .env.example with real values:
+       JWT_SECRET=… (same as before — do not change randomly)
+       MYSQL_* …
+       EMAIL_USER=info@guzekustomz.com
+       EMAIL_PASSWORD=<mailbox password>
+       IMAP_HOST=guzekustomz.com
+       IMAP_PORT=993
+       XENTRIPAY_API_KEY=…
+       STOREFRONT_URL=https://guzekustomz.com
+       BACKEND_PUBLIC_URL=https://b.guzekustomz.com
+
+  2. OR add the same keys under Setup Node.js App → Environment variables
+     (+ ADD VARIABLE), then SAVE.
+
+  3. Upload updated backend files (at least):
+       loadEnv.js  (NEW)
+       index.js
+       db.js
+       controllers/auth.js
+       controllers/users.js
+       controllers/mailbox.js
+       controllers/products.js
+       utils/authUser.js
+       services/mailConfig.js
+
+  4. Click RESTART (or Stop → Start).
+
+  5. Check: https://b.guzekustomz.com/health
+     Expect: "jwtSecretSet": true, "mailPasswordSet": true, "db": true
+
+  6. Admin panel: clear site data / log out → log in again.
+     Upload new deploy/guze-admin-cpanel.zip if you want the 401 spam fix.
+
+DO NOT leave Environment variables empty without a .env file —
+mailbox will keep failing and JWT may use a default secret.

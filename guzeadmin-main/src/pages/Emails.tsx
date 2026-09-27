@@ -249,8 +249,11 @@ const Emails = () => {
     try {
       const status = await getMailboxStatus();
       setMailboxUser(status.user);
+      setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not connect to mailbox');
+      const hint = (e as Error & { hint?: string })?.hint;
+      const msg = e instanceof Error ? e.message : 'Could not connect to mailbox';
+      setError(hint ? `${msg} ${hint}` : msg);
     }
   }, []);
 

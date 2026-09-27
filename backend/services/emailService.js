@@ -3,6 +3,9 @@ import crypto from 'crypto';
 import fetch from 'node-fetch';
 import {
   ADMIN_EMAIL as CONFIG_ADMIN_EMAIL,
+  ADMIN_LOGIN_VERIFY_EMAIL as CONFIG_ADMIN_LOGIN_VERIFY_EMAIL,
+  assertMailCredentials,
+  buildDeliverableMailOptions,
   getMailFromHeader,
   getSmtpConfig,
   MAIL_FROM,
@@ -10,24 +13,31 @@ import {
 import * as mailConfig from './mailConfig.js';
 import { generateReceiptPdf, generateCustomOrderReceiptPdf } from './receiptPdfService.js';
 
-const emailConfig = getSmtpConfig();
+let smtpTransporter = null;
 
-// Create transporter
-const transporter = nodemailer.createTransport(emailConfig);
-
-function mailFrom(displayName = 'Guze Kustomz') {
-  return getMailFromHeader(displayName);
+function getTransporter() {
+  assertMailCredentials();
+  if (!smtpTransporter) {
+    smtpTransporter = nodemailer.createTransport(getSmtpConfig());
+  }
+  return smtpTransporter;
 }
 
-/** Company notification inbox(es): support + guzekustomz@gmail.com */
+/** Always send with inbox-friendly headers (From alignment, text+html, Message-ID). */
+async function deliverMail(mailOptions) {
+  return getTransporter().sendMail(buildDeliverableMailOptions(mailOptions));
+}
+
+function mailFrom(displayName = 'Guze Kustomz') {
+  return getMailFromHeader('Guze Kustomz');
+}
+
+/** Company notification inbox for orders, bookings, etc. */
 function adminNotifyTo() {
   if (typeof mailConfig.getAdminNotificationEmails === 'function') {
     return mailConfig.getAdminNotificationEmails();
   }
-  // Fallback if an older mailConfig.js is deployed without the helper
-  const company = 'guzekustomz@gmail.com';
-  const admin = CONFIG_ADMIN_EMAIL || MAIL_FROM || 'support@guzekustomz.com';
-  return [...new Set([admin, company].map((e) => String(e).trim().toLowerCase()).filter(Boolean))].join(', ');
+  return CONFIG_ADMIN_EMAIL || 'guzekustomz@gmail.com';
 }
 
 // ==================== Currency Conversion Utilities ====================
@@ -241,11 +251,8 @@ export function generateVerificationCode() {
   return crypto.randomInt(100000, 999999).toString();
 }
 
-const ADMIN_LOGIN_VERIFY_EMAIL =
-  process.env.ADMIN_LOGIN_VERIFY_EMAIL || 'rhemankunda@gmail.com';
-
 export function getAdminLoginVerifyEmail() {
-  return ADMIN_LOGIN_VERIFY_EMAIL;
+  return CONFIG_ADMIN_LOGIN_VERIFY_EMAIL;
 }
 
 export async function sendAdminLoginVerificationEmail(
@@ -256,7 +263,7 @@ export async function sendAdminLoginVerificationEmail(
   try {
     const mailOptions = {
       from: mailFrom(),
-      to: ADMIN_LOGIN_VERIFY_EMAIL,
+      to: CONFIG_ADMIN_LOGIN_VERIFY_EMAIL,
       subject: 'Admin login verification - Guze Kustomz',
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
@@ -287,7 +294,7 @@ export async function sendAdminLoginVerificationEmail(
       `,
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Admin login verification email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
   } catch (error) {
@@ -345,7 +352,7 @@ export async function sendVerificationEmail(email, verificationCode, userName) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Verification email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -405,7 +412,7 @@ export async function sendPasswordResetEmail(email, resetToken, userName) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Password reset email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -464,7 +471,7 @@ export async function sendPasswordResetVerificationEmail(email, verificationCode
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Password reset verification code email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -542,7 +549,7 @@ export async function sendBookingConfirmationEmail(booking) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Booking confirmation email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -624,7 +631,7 @@ export async function sendBookingReminderEmail(booking) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Booking reminder email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -738,7 +745,7 @@ export async function sendOrderConfirmationEmail(orderData) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Order confirmation email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -866,7 +873,7 @@ export async function sendInvoiceEmail(orderData) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Invoice email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -983,7 +990,7 @@ export async function sendPaidReceiptEmail(orderData) {
       ],
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Paid receipt email sent with PDF attachment:', info.messageId);
     return { success: true, messageId: info.messageId };
 
@@ -991,6 +998,81 @@ export async function sendPaidReceiptEmail(orderData) {
     console.error('Error sending paid receipt email:', error);
     return { success: false, error: error.message };
   }
+}
+
+/** Invite someone (with or without an account) to leave a public review via secure link. */
+export async function sendReviewInviteEmail({
+  to,
+  recipientName = 'there',
+  personalMessage = '',
+  inviteUrl,
+  expiresAt,
+  productTitle,
+}) {
+  const name = String(recipientName || 'there').trim() || 'there';
+  const safeName = name.replace(/</g, '').replace(/>/g, '');
+  const expiresLabel = expiresAt
+    ? new Date(expiresAt).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : null;
+  const topic = productTitle
+    ? `your experience with <strong>${String(productTitle).replace(/</g, '').replace(/>/g, '')}</strong>`
+    : 'your experience with GUZE Kustomz';
+  const note = String(personalMessage || '')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .trim();
+
+  const mailOptions = {
+    from: mailFrom('GUZE Kustomz'),
+    to,
+    subject: 'You’re invited to share a GUZE review',
+    html: `
+      <div style="font-family: Arial, Helvetica, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; background: #FEF7DD; border-radius: 12px;">
+        <div style="background: #ffffff; border-radius: 12px; padding: 28px; border: 1px solid #E8DFC8;">
+          <p style="margin: 0 0 8px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #333B8A;">GUZE Kustomz</p>
+          <h1 style="margin: 0 0 16px; font-size: 22px; color: #2c2c6c;">We’d love your feedback</h1>
+          <p style="margin: 0 0 14px; color: #444; line-height: 1.6;">
+            Hi ${safeName},
+          </p>
+          <p style="margin: 0 0 14px; color: #444; line-height: 1.6;">
+            You’ve been invited to leave a short review about ${topic}. No account is required — just open the link and fill the form.
+          </p>
+          ${
+            note
+              ? `<div style="margin: 0 0 18px; padding: 14px 16px; background: #FEF7DD; border-left: 3px solid #FFA500; border-radius: 6px;">
+                   <p style="margin: 0; color: #2c2c6c; font-size: 14px; line-height: 1.5;">${note}</p>
+                 </div>`
+              : ''
+          }
+          <div style="text-align: center; margin: 28px 0;">
+            <a href="${inviteUrl}"
+               style="display: inline-block; background: #2c2c6c; color: #fff; text-decoration: none; font-weight: 700; padding: 14px 28px; border-radius: 999px;">
+              Write your review
+            </a>
+          </div>
+          <p style="margin: 0 0 8px; color: #666; font-size: 13px; line-height: 1.5; word-break: break-all;">
+            Or paste this link in your browser:<br/>
+            <a href="${inviteUrl}" style="color: #333B8A;">${inviteUrl}</a>
+          </p>
+          ${
+            expiresLabel
+              ? `<p style="margin: 16px 0 0; color: #888; font-size: 12px;">This invite expires on ${expiresLabel}.</p>`
+              : ''
+          }
+        </div>
+        <p style="text-align: center; margin: 18px 0 0; color: #888; font-size: 12px;">
+          © ${new Date().getFullYear()} GUZE Kustomz · <a href="https://guzekustomz.com" style="color: #333B8A;">guzekustomz.com</a>
+        </p>
+      </div>
+    `,
+  };
+
+  await deliverMail(mailOptions);
+  return { success: true };
 }
 
 // Send subscription confirmation email
@@ -1039,7 +1121,7 @@ export async function sendSubscriptionConfirmationEmail(email) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     return { success: true, messageId: info.messageId };
     
   } catch (error) {
@@ -1142,7 +1224,7 @@ export async function sendBookingStatusChangeEmail(booking, oldStatus, newStatus
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Booking status change email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -1158,14 +1240,14 @@ export async function sendAdminBookingNotificationEmail(booking) {
     const { first_name, last_name, email, phone, service, booking_date, booking_time, number_of_people, session, notes } = booking;
     
     const mailOptions = {
-      from: mailFrom('Guze Booking System'),
+      from: mailFrom(),
       to: adminNotifyTo(),
-      subject: `New Booking Received - ${service}`,
+      subject: `New booking — ${service}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
-          <div style="text-align: center; margin-bottom: 30px; background: linear-gradient(135deg, #007bff, #0056b3); color: white; padding: 20px; border-radius: 8px;">
-            <h2 style="margin: 0 0 10px 0;">🔔 New Booking Alert</h2>
-            <p style="margin: 0; opacity: 0.9;">A new booking has been received</p>
+          <div style="text-align: center; margin-bottom: 30px; background: #2c2c6c; color: white; padding: 20px; border-radius: 8px;">
+            <h2 style="margin: 0 0 10px 0;">New booking received</h2>
+            <p style="margin: 0; opacity: 0.9;">Guze Kustomz notification</p>
           </div>
           
           <div style="background-color: #f8f9fa; padding: 20px; border-radius: 6px; margin-bottom: 20px;">
@@ -1247,7 +1329,7 @@ export async function sendAdminBookingNotificationEmail(booking) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Admin booking notification email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -1276,14 +1358,14 @@ export async function sendAdminOrderNotificationEmail(orderData) {
     } = orderData;
     
     const mailOptions = {
-      from: mailFrom('Guze Order System'),
+      from: mailFrom(),
       to: adminNotifyTo(),
-      subject: `New Order Received - ${orderNumber}`,
+      subject: `New order — ${orderNumber}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
-          <div style="text-align: center; margin-bottom: 30px; background: linear-gradient(135deg, #007bff, #0056b3); color: white; padding: 20px; border-radius: 8px;">
-            <h2 style="margin: 0 0 10px 0;">🛒 New Order Alert</h2>
-            <p style="margin: 0; opacity: 0.9;">Order #${orderNumber} has been received</p>
+          <div style="text-align: center; margin-bottom: 30px; background: #2c2c6c; color: white; padding: 20px; border-radius: 8px;">
+            <h2 style="margin: 0 0 10px 0;">New order received</h2>
+            <p style="margin: 0; opacity: 0.9;">Order #${orderNumber}</p>
           </div>
           
           <div style="background-color: #f8f9fa; padding: 20px; border-radius: 6px; margin-bottom: 20px;">
@@ -1388,7 +1470,7 @@ export async function sendAdminOrderNotificationEmail(orderData) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Admin order notification email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -1528,7 +1610,7 @@ export async function sendOrderStatusChangeEmail(orderData, oldStatus, newStatus
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Order status change email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -1633,7 +1715,7 @@ export async function sendPaymentStatusChangeEmail(orderData, oldPaymentStatus, 
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log('Payment status change email sent:', info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -1760,7 +1842,7 @@ export async function sendCustomOrderStatusChangeEmail(orderData, oldStatus, new
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log(`Custom order status change email sent to ${email} for order #${id}:`, info.messageId);
     return { success: true, messageId: info.messageId };
     
@@ -1846,7 +1928,7 @@ export async function sendCustomOrderConfirmationEmail(orderData) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log(`Custom order confirmation email sent to ${email} for order #${id}:`, info.messageId);
     return { success: true, messageId: info.messageId };
   } catch (error) {
@@ -1943,7 +2025,7 @@ export async function sendCustomOrderAdminNotificationEmail(orderData) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log(`Custom order admin notification email sent for order #${id}:`, info.messageId);
     return { success: true, messageId: info.messageId };
   } catch (error) {
@@ -1976,14 +2058,14 @@ export async function sendReturnRequestAdminNotification(returnData) {
     });
 
     const mailOptions = {
-      from: mailFrom('Guze Returns System'),
+      from: mailFrom(),
       to: adminNotifyTo(),
-      subject: `New Return Request - ${order_number ? `Order ${order_number}` : `Return #${id}`}`,
+      subject: `New return request — ${order_number ? `Order ${order_number}` : `Return #${id}`}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
-          <div style="text-align: center; margin-bottom: 30px; background: linear-gradient(135deg, #dc3545, #c82333); color: white; padding: 20px; border-radius: 8px;">
-            <h2 style="margin: 0 0 10px 0;">↩️ New Return Request</h2>
-            <p style="margin: 0; opacity: 0.9;">Return request #${id} has been submitted</p>
+          <div style="text-align: center; margin-bottom: 30px; background: #2c2c6c; color: white; padding: 20px; border-radius: 8px;">
+            <h2 style="margin: 0 0 10px 0;">New return request</h2>
+            <p style="margin: 0; opacity: 0.9;">Return request #${id}</p>
           </div>
 
           <div style="background-color: #f8f9fa; padding: 20px; border-radius: 6px; margin-bottom: 20px;">
@@ -2065,7 +2147,7 @@ export async function sendReturnRequestAdminNotification(returnData) {
       `
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     console.log(`Admin return notification email sent for return #${id}:`, info.messageId);
     return { success: true, messageId: info.messageId };
   } catch (error) {
@@ -2150,7 +2232,7 @@ export async function sendCustomOrderQuoteEmail(orderData) {
       `,
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     return { success: true, messageId: info.messageId };
   } catch (error) {
     console.error('Error sending custom order quote email:', error);
@@ -2274,7 +2356,7 @@ export async function sendCustomOrderPaymentReceivedEmail(orderData, { manual = 
       ],
     };
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await deliverMail(mailOptions);
     return { success: true, messageId: info.messageId };
   } catch (error) {
     console.error('Error sending custom order payment email:', error);
@@ -2285,7 +2367,7 @@ export async function sendCustomOrderPaymentReceivedEmail(orderData, { manual = 
 // Test email configuration
 export async function testEmailConfiguration() {
   try {
-    await transporter.verify();
+    await getTransporter().verify();
     console.log('✅ Email configuration is valid');
     return { success: true };
   } catch (error) {

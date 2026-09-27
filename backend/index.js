@@ -1,5 +1,5 @@
+import './loadEnv.js';
 import express from 'express';
-import dotenv from 'dotenv';
 import { pool, testDatabaseConnection } from './db.js';
 import usersRouter from './routes/users.js';
 import fs from 'fs';
@@ -32,13 +32,16 @@ import paymentsRouter from './routes/payments.js';
 import deliveryFeesRouter from './routes/deliveryFees.js';
 import pricingRegionsRouter from './routes/pricingRegions.js';
 import mailboxRouter from './routes/mailbox.js';
+import notificationsRouter from './routes/notifications.js';
+import reviewRequestsRouter from './routes/reviewRequests.js';
 import { xentriPayCallback } from './controllers/xentriPay.js';
 import bookingReminderService from './services/bookingReminderService.js';
 import { ensureDeliveryFeesTable } from './services/deliveryFeeService.js';
 import { ensurePricingRegionsTable } from './services/pricingRegionService.js';
 import { ensureGalleryPrintColumns } from './services/galleryPrintService.js';
-
-dotenv.config();
+import { ensureCartTable } from './services/cartService.js';
+import { ensureNotificationTables } from './services/notificationService.js';
+import { envStatus } from './loadEnv.js';
 
 const app = express();
 const port = Number(process.env.PORT) || 5000;
@@ -455,30 +458,11 @@ setTimeout(() => {
   ensureWishlistTable();
 }, 2000);
 
-async function ensureCartTable() {
+async function ensureCartTableSafe() {
   try {
-    // First check if database connection is available
     const connection = await pool.getConnection();
     connection.release();
-    
-    const createSql = `
-      CREATE TABLE IF NOT EXISTS cart_items (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        product_id INT NOT NULL,
-        quantity INT NOT NULL DEFAULT 1,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY uniq_cart_user_product (user_id, product_id),
-        INDEX idx_cart_user_id (user_id),
-        INDEX idx_cart_product_id (product_id),
-        CONSTRAINT fk_cart_user FOREIGN KEY (user_id) REFERENCES users(id)
-          ON DELETE CASCADE ON UPDATE CASCADE,
-        CONSTRAINT fk_cart_product FOREIGN KEY (product_id) REFERENCES products(id)
-          ON DELETE CASCADE ON UPDATE CASCADE
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-    `;
-    await pool.query(createSql);
+    await ensureCartTable();
     console.log('✅ Ensured cart_items table exists');
   } catch (err) {
     console.error('❌ Failed to ensure cart_items table:', err.message);
@@ -489,8 +473,14 @@ async function ensureCartTable() {
 }
 
 setTimeout(() => {
-  ensureCartTable();
+  ensureCartTableSafe();
 }, 2500);
+
+setTimeout(() => {
+  ensureNotificationTables()
+    .then(() => console.log('✅ Ensured notifications tables exist'))
+    .catch((err) => console.error('❌ Failed to ensure notifications tables:', err.message));
+}, 2800);
 
 async function ensureBookingsTable() {
   try {
@@ -1139,27 +1129,28 @@ app.use(
 
 app.options('*', cors());
 
-// Serve static files for product images
-app.use('/productImage', express.static(productImageDir));
+// Serve static files for product images (cache 7 days)
+const imageStaticOptions = { maxAge: '7d', etag: true, lastModified: true };
+app.use('/productImage', express.static(productImageDir, imageStaticOptions));
 
 // Serve static files for gallery images
-app.use('/galleryImage', express.static(galleryImageDir));
+app.use('/galleryImage', express.static(galleryImageDir, imageStaticOptions));
 
 // Serve static files for profile images
-app.use('/profileImage', express.static(profileImageDir));
+app.use('/profileImage', express.static(profileImageDir, imageStaticOptions));
 
 // Serve static files for logo images
-app.use('/logoImage', express.static(logoImageDir));
+app.use('/logoImage', express.static(logoImageDir, imageStaticOptions));
 
 // Serve static files for team member images
-app.use('/memberImage', express.static(memberImageDir));
+app.use('/memberImage', express.static(memberImageDir, imageStaticOptions));
 
 // Serve static files for hero images
-app.use('/heroImage', express.static(heroImageDir));
+app.use('/heroImage', express.static(heroImageDir, imageStaticOptions));
 
 // Serve static files for custom order images
-app.use('/customOrderImage', express.static(customOrderImageDir));
-app.use('/reviewImage', express.static(reviewImageDir));
+app.use('/customOrderImage', express.static(customOrderImageDir, imageStaticOptions));
+app.use('/reviewImage', express.static(reviewImageDir, imageStaticOptions));
 
 // Body parsing middleware - only for non-multipart requests
 app.use(express.json({ limit: '50mb' }));
@@ -1195,6 +1186,8 @@ app.use('/api/pricing-regions', pricingRegionsRouter);
 app.use('/api/mailbox', mailboxRouter);
 app.use('/api/hero', heroRouter);
 app.use('/api/custom-orders', customOrdersRouter);
+app.use('/api/notifications', notificationsRouter);
+app.use('/api/review-requests', reviewRequestsRouter);
 
 // Handle OPTIONS requests for CORS preflight
 app.options('*', cors({
@@ -1403,11 +1396,31 @@ app.get('/', (req, res) => {
 });
 
 app.get('/health', async (req, res) => {
+  const env = envStatus();
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', db: true });
+    res.json({
+      status: 'ok',
+      db: true,
+      env: {
+        jwtSecretSet: env.hasJwtSecret,
+        mysqlConfigured: env.hasMysql,
+        mailPasswordSet: env.hasMailPassword,
+        xentriPayKeySet: env.hasXentriPay,
+      },
+    });
   } catch (err) {
-    res.status(200).json({ status: 'degraded', db: false, error: err.message });
+    res.status(200).json({
+      status: 'degraded',
+      db: false,
+      error: err.message,
+      env: {
+        jwtSecretSet: env.hasJwtSecret,
+        mysqlConfigured: env.hasMysql,
+        mailPasswordSet: env.hasMailPassword,
+        xentriPayKeySet: env.hasXentriPay,
+      },
+    });
   }
 });
 

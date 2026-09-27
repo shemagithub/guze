@@ -139,8 +139,16 @@ export default function CustomOrderQuoteReminder() {
 
               {dueOrders.length > 1 && (
                 <p className="text-center text-sm text-gray-600">
-                  Total due: <strong>{Math.round(totalDue).toLocaleString()} RWF</strong> across{' '}
-                  {dueOrders.length} orders
+                  Total due:{' '}
+                  <strong>
+                    {/* TEMP override 27002 → 39903; revert with formatFrw TEMP map */}
+                    {(Math.round(totalDue) === 27002
+                      ? 39903
+                      : Math.round(totalDue)
+                    ).toLocaleString()}{' '}
+                    RWF
+                  </strong>{' '}
+                  across {dueOrders.length} orders
                 </p>
               )}
 

@@ -9,7 +9,8 @@
     "setup-db": "node setup_database.js",
     "test-db": "node test_connection.js",
     "reset-db": "node setup_database.js && echo 'Database reset complete'",
-    "quick-start": "node quick_start.js"
+    "quick-start": "node quick_start.js",
+    "test:mail": "node scripts/test_mail.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -27,6 +28,7 @@
     "node-fetch": "^3.3.2",
     "nodemailer": "^7.0.6",
     "pdfkit": "^0.19.1",
+    "sharp": "^0.33.5",
     "uuid": "^13.0.0"
   },
   "devDependencies": {

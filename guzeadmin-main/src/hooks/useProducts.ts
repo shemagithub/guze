@@ -76,21 +76,23 @@ export const useProducts = () => {
     try {
       setLoading(true);
       setError(null);
-      await productAPI.updateProduct(id, productData);
-      setProducts(prev => 
-        prev.map(product => 
-          product.id === id 
-            ? { ...product, ...productData }
-            : product
-        )
-      );
+      const result = await productAPI.updateProduct(id, productData);
+      if (result.product) {
+        setProducts(prev =>
+          prev.map(product => (product.id === id ? { ...product, ...result.product } : product))
+        );
+        return result.product;
+      }
+      // Fallback: refetch list so image filenames match disk after compression rename
+      await fetchProducts();
+      return null;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update product');
       throw err;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchProducts]);
 
   const updateProductStatus = useCallback(async (id: number, status: ProductStatus) => {
     try {

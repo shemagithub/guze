@@ -26,12 +26,21 @@ class CompanySettingsService {
   // Get complete company profile (requires auth)
   static async getCompanyProfile() {
     if (!getStoredToken()) {
-      throw new Error('Authentication required');
+      const err = new Error('Authentication required');
+      err.status = 401;
+      throw err;
     }
     const response = await fetch(`${COMPANY_SETTINGS_BASE}/profile`, {
       method: 'GET',
       headers: this.getAuthHeaders(),
     });
+
+    if (response.status === 401 || response.status === 403) {
+      localStorage.removeItem('token');
+      const err = new Error('Authentication required');
+      err.status = 401;
+      throw err;
+    }
 
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);

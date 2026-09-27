@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../config/api";
 import { Bar } from "react-chartjs-2";
 import {
   Chart as ChartJS,
@@ -42,7 +43,7 @@ const BarChart = () => {
         setLoading(true);
         setError(null);
         // Try a likely backend endpoint for orders daily stats
-        const res = await fetch("https://backend.guzekustomz.com/api/orders/stats/daily");
+        const res = await fetch(`${API_BASE_URL}/orders/stats/daily`);
         if (!res.ok) throw new Error("Failed to fetch daily order stats");
         const json = await res.json();
         // Expecting shape: { success: true, data: [{ label: 'Monday', count: 120 }, ...] }

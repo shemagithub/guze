@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../config/api';
+import { API_BASE_URL, BACKEND_ORIGIN } from '../config/api';
 import { getAuthHeaders } from '../utils/auth';
 
 export interface WalletInfo {
@@ -49,7 +49,7 @@ export async function getWallet(): Promise<WalletInfo> {
   } catch {
     if (res.status === 502) {
       throw new Error(
-        'Backend unreachable (502). Restart admin dev server and confirm https://backend.guzekustomz.com is online.'
+        `Backend unreachable (502). Restart admin dev server and confirm ${BACKEND_ORIGIN} is online.`
       );
     }
   }
@@ -95,7 +95,12 @@ export async function listPaymentTransactions(params?: {
   const res = await fetch(`${API_BASE_URL}/payments/xentripay/transactions?${qs}`, {
     headers: getAuthHeaders(),
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    const err = new Error(data.message || data.error || 'Session expired. Please log in again.');
+    (err as Error & { status?: number }).status = 401;
+    throw err;
+  }
   if (!res.ok) throw new Error(data.message || 'Failed to load transactions');
   return data;
 }
@@ -110,7 +115,12 @@ export async function syncPendingTransactions(limit = 40): Promise<{
     `${API_BASE_URL}/payments/xentripay/transactions/sync-pending?limit=${encodeURIComponent(String(limit))}`,
     { method: 'POST', headers: getAuthHeaders() }
   );
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    const err = new Error(data.message || data.error || 'Session expired. Please log in again.');
+    (err as Error & { status?: number }).status = 401;
+    throw err;
+  }
   if (!res.ok) throw new Error(data.message || 'Failed to sync transactions');
   return {
     scanned: data.scanned ?? 0,

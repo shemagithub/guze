@@ -374,9 +374,10 @@ const EditProduct = () => {
                     {product.frontimage && (
                       <div className="text-center">
                         <img
-                          src={getProductImageUrl(product.frontimage) || ''}
+                          src={getProductImageUrl(product.frontimage, product.updated_at || product.id) || ''}
                           alt="Front Image"
                           className="w-20 h-20 object-cover rounded border"
+                          key={product.frontimage}
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
                             target.style.display = 'none';
@@ -392,9 +393,10 @@ const EditProduct = () => {
                     {product.image1 && (
                       <div className="text-center">
                         <img
-                          src={getProductImageUrl(product.image1) || ''}
+                          src={getProductImageUrl(product.image1, product.updated_at || product.id) || ''}
                           alt="Image 1"
                           className="w-20 h-20 object-cover rounded border"
+                          key={product.image1}
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
                             target.style.display = 'none';
@@ -410,9 +412,10 @@ const EditProduct = () => {
                     {product.image2 && (
                       <div className="text-center">
                         <img
-                          src={getProductImageUrl(product.image2) || ''}
+                          src={getProductImageUrl(product.image2, product.updated_at || product.id) || ''}
                           alt="Image 2"
                           className="w-20 h-20 object-cover rounded border"
+                          key={product.image2}
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
                             target.style.display = 'none';
@@ -428,9 +431,10 @@ const EditProduct = () => {
                     {product.image3 && (
                       <div className="text-center">
                         <img
-                          src={getProductImageUrl(product.image3) || ''}
+                          src={getProductImageUrl(product.image3, product.updated_at || product.id) || ''}
                           alt="Image 3"
                           className="w-20 h-20 object-cover rounded border"
+                          key={product.image3}
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
                             target.style.display = 'none';
@@ -446,9 +450,10 @@ const EditProduct = () => {
                     {product.image4 && (
                       <div className="text-center">
                         <img
-                          src={getProductImageUrl(product.image4) || ''}
+                          src={getProductImageUrl(product.image4, product.updated_at || product.id) || ''}
                           alt="Image 4"
                           className="w-20 h-20 object-cover rounded border"
+                          key={product.image4}
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
                             target.style.display = 'none';

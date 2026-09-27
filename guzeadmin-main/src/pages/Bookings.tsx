@@ -337,7 +337,7 @@ const Bookings = () => {
                   <div>
                     <strong>Backend Server Offline</strong>
                     <p className="text-sm mt-1">
-                      The booking system is currently unavailable. Please make sure the backend server is running on https://backend.guzekustomz.com
+                      The booking system is currently unavailable. Please make sure the backend server is running on https://b.guzekustomz.com
                     </p>
                     <p className="text-sm mt-1">
                       To fix this: Navigate to the backend directory and run <code className="bg-yellow-200 px-1 rounded">npm start</code> or <code className="bg-yellow-200 px-1 rounded">node index.js</code>

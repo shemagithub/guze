@@ -86,7 +86,9 @@ export class CompanySettingsService {
           'company_tagline'
         ]);
         const brandingKeys = new Set([
-          'company_logo_url'
+          'company_logo_url',
+          'app_store_url',
+          'play_store_url',
         ]);
         let category = 'general';
         if (policiesKeys.has(key)) category = 'policies';

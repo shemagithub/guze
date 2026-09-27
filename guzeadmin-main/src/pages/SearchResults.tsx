@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { API_BASE_URL } from '../config/api';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 type Results = { users: any[]; products: any[]; orders: any[]; services: any[] };
@@ -16,7 +17,7 @@ const SearchResults = () => {
         setLoading(true);
         setError('');
         const token = localStorage.getItem('token');
-        const res = await fetch(`https://backend.guzekustomz.com/api/search?q=${encodeURIComponent(q)}`, {
+        const res = await fetch(`${API_BASE_URL}/search?q=${encodeURIComponent(q)}`, {
           headers: token ? { 'Authorization': `Bearer ${token}` } : undefined,
         });
         const json = await res.json();

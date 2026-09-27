@@ -1,5 +1,7 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { HiOutlineCheckCircle, HiOutlineXCircle, HiOutlineRefresh } from 'react-icons/hi';
+
+import { BACKEND_ORIGIN } from '../config/api';
 
 interface BackendStatusProps {
   onStatusChange?: (isOnline: boolean) => void;
@@ -15,7 +17,7 @@ const BackendStatus: React.FC<BackendStatusProps> = ({ onStatusChange }) => {
     setError(null);
     
     try {
-      const response = await fetch('https://backend.guzekustomz.com/health', {
+      const response = await fetch(`${BACKEND_ORIGIN}/health`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

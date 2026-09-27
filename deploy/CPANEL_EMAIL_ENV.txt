@@ -1,0 +1,33 @@
+================================================================================
+  GUZE mailbox — set these on cPanel (backend.guzekustomz.com/.env)
+  Matches cPanel → Email → Connect Devices → Mail Client Manual Settings
+================================================================================
+
+Paste into the backend .env (same folder as index.js), then RESTART Node app:
+
+EMAIL_HOST=guzekustomz.com
+EMAIL_PORT=465
+EMAIL_SECURE=true
+EMAIL_USER=info@guzekustomz.com
+EMAIL_PASSWORD=PASTE_MAILBOX_PASSWORD_HERE
+IMAP_HOST=guzekustomz.com
+IMAP_PORT=993
+IMAP_SECURE=true
+MAIL_FROM=info@guzekustomz.com
+
+Also ensure JWT is set (health check showed jwtSecretSet:false before):
+JWT_SECRET=PASTE_LONG_RANDOM_SECRET_HERE
+
+Optional if IMAP to guzekustomz.com fails from Node on same server:
+IMAP_HOST=localhost
+
+Verify:
+  https://b.guzekustomz.com/health
+  → mailPasswordSet: true
+  → jwtSecretSet: true
+
+Then open Admin → Emails and refresh.
+
+SECURITY: If this password was shared in chat, change it in cPanel
+  Email Accounts → info@guzekustomz.com → Change Password
+  then update EMAIL_PASSWORD and Restart.
